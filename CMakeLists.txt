@@ -1,59 +1,27 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.20)
+project(polk-compiler VERSION 0.0.1 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
 
-project(asd LANGUAGES CXX)
+add_subdirectory(tools)
+# add_subdirectory(lexer)
+# add_subdirectory(ast)
+# add_subdirectory(parser)
+# add_subdirectory(semantics)
+# add_subdirectory(app)
 
-include_directories(${PROJECT_SOURCE_DIR})
-
-add_definitions("-O0 -std=c++20")
-
-# tests
-find_package(Catch2 REQUIRED)
-
-file(GLOB_RECURSE TEST_FILES "${PROJECT_SOURCE_DIR}/tests/*.cpp")
-set(ALL_TESTS all_tests)
-
-add_executable(${ALL_TESTS} ${TEST_FILES})
-target_link_libraries(${ALL_TESTS} PRIVATE Catch2::Catch2WithMain)
-target_compile_options(${ALL_TESTS} PRIVATE --coverage)
-target_link_options(${ALL_TESTS} PRIVATE --coverage)
-add_test(NAME ${ALL_TESTS} COMMAND ${ALL_TESTS})
+option(TESTING "Build tests" ON)
+if(TESTING)
+    enable_testing()                 # без этого ctest не увидит add_test
+    find_package(Catch2 REQUIRED)
+    add_subdirectory(tests)          # вся логика тестов — в tests/CMakeLists.txt
+endif()
 
 # compile commands
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
 set(cmp_cmd_file "compile_commands.json")
 if (EXISTS ${CMAKE_CURRENT_BINARY_DIR}/${cmp_cmd_file})
     configure_file(${CMAKE_CURRENT_BINARY_DIR}/${cmp_cmd_file}
                    ${CMAKE_CURRENT_SOURCE_DIR}/${cmp_cmd_file}
                    COPYONLY)
-endif()
-
-# coverage
-find_program(GCOVR gcovr)
-if(GCOVR)
-    set(COVERAGE_DIR "${CMAKE_BINARY_DIR}/coverage")
-    set(COVERAGE_HTML "${COVERAGE_DIR}/html")
-
-    add_custom_target(coverage
-        COMMAND rm -rf ${COVERAGE_DIR}
-        COMMAND rm -f ${CMAKE_BINARY_DIR}/**/*.gcda
-        COMMAND mkdir -p ${COVERAGE_HTML}
-        COMMAND ${ALL_TESTS}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${COVERAGE_DIR}
-        COMMAND ${GCOVR} --html --html-details -o ${COVERAGE_HTML}/index.html
-            --root=${PROJECT_SOURCE_DIR}
-            --filter="${PROJECT_SOURCE_DIR}/tools/"
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-        COMMENT "Generating coverage report with gcovr"
-        DEPENDS ${TESTS}
-    )
-
-    # Открыть в браузере
-    if(CMAKE_HOST_UNIX)
-        add_custom_target(show-coverage
-            COMMAND xdg-open ${COVERAGE_HTML}/index.html
-            DEPENDS coverage
-        )
-    endif()
-else()
-    message(WARNING "gcovr not found")
 endif()

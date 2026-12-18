@@ -69,6 +69,10 @@ class ograph_t {
     node_iterator begin() noexcept;
     node_iterator end() noexcept;
 
+    size_t edges_size() const noexcept { return _edges.size();}
+    size_t nodes_size() const noexcept { return _nodes.size();}
+    bool empty() const noexcept {return this->begin() == this->end();}
+
     node_const_iterator begin() const noexcept;
     node_const_iterator end() const noexcept;
 
@@ -454,6 +458,7 @@ void ograph_t<TnodeData, TedgeData>::validate() const {
             marked.emplace(e_it);
         }
     }
+
 }
 
 template <data_type TnodeData, data_type TedgeData>
