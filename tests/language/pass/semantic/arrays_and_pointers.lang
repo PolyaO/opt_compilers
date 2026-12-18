@@ -1,0 +1,7 @@
+uint64_t main() {
+    uint64_t [4] array = [1, 2, 3, 4];
+    uint64_t *ptr = array;
+    uint64_t first = array[0];
+    uint64_t second = *(ptr + 1);
+    return first + second;
+}

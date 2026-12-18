@@ -1,0 +1,12 @@
+struct Point_t {
+    uint64_t x;
+    uint64_t y;
+};
+
+uint64_t main() {
+    Point_t p = [1, 2];
+    Point_t *ptr = &p;
+    uint64_t a = p.x;
+    uint64_t b = ptr->y;
+    return a + b;
+}

@@ -1,0 +1,9 @@
+int32_t add_one(int32_t value) {
+    return value + 1;
+}
+
+int32_t main() {
+    int32_t(int32_t) *fp = &add_one;
+    int32_t result = (*fp)(41);
+    return result;
+}

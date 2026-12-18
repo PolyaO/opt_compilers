@@ -1,0 +1,6 @@
+uint64_t value = 1;
+uint64_t value = 2;
+
+uint64_t main() {
+    return value;
+}

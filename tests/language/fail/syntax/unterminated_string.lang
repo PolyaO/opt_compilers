@@ -1,0 +1,4 @@
+uint64_t main() {
+    const int8_t *s = "abc;
+    return 0;
+}

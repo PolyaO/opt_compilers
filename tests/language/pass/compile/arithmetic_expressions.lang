@@ -1,0 +1,6 @@
+uint64_t main() {
+    uint64_t a = 7 + 3 * 4 - 10 / 2;
+    uint64_t b = (7 + 3) * (4 - 10 / 2);
+    uint64_t c = 100 % 9;
+    return a + b + c;
+}

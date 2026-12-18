@@ -1,0 +1,12 @@
+uint64_t total = 0;
+uint64_t counter = 1;
+
+uint64_t accumulate(uint64_t value) {
+    total += value;
+    counter *= 2;
+    return total + counter;
+}
+
+uint64_t main() {
+    return accumulate(5);
+}

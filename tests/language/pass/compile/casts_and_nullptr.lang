@@ -1,0 +1,7 @@
+uint64_t main() {
+    int8_t ch = 'A';
+    uint64_t code = (uint64_t)ch;
+    uint64_t *ptr = nullptr;
+    uint64_t zero = (uint64_t)ptr;
+    return code + zero;
+}

@@ -1,0 +1,12 @@
+int32_t main() {
+    int32_t a = 0;
+    int32_t b = 0;
+    a = b = 1;
+    a += (b = 2);
+    a = (b += 1) + 1;
+    if ((a = a + 1) > 0) {
+        b = a;
+    }
+    int32_t initializer = (b = b + 1);
+    return a + b + initializer;
+}

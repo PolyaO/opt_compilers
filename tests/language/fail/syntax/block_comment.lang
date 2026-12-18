@@ -1,0 +1,4 @@
+uint64_t main() {
+    /* block comments are not supported */
+    return 0;
+}

@@ -1,0 +1,9 @@
+int32_t foo() {
+    return 0;
+}
+
+int32_t main() {
+    for (foo(); 0;) {
+    }
+    return 0;
+}

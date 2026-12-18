@@ -1,0 +1,6 @@
+uint64_t main() {
+    uint64_t a = (1 + 2) * 3;
+    uint64_t b = 1 + (2 * 3);
+    uint64_t c = ((a + b) * (a - b)) / ((a | b) + 1);
+    return a + b + c;
+}

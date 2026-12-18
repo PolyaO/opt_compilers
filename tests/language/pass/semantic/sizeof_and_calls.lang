@@ -1,0 +1,9 @@
+uint64_t identity(uint64_t x) {
+    return x;
+}
+
+uint64_t main() {
+    uint64_t a = identity(7);
+    uint64_t s = sizeof(uint64_t) + sizeof(a);
+    return a + s;
+}

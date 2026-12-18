@@ -1,0 +1,20 @@
+struct node_t;
+struct node_t {
+    node_t *next;
+    int32_t value;
+};
+
+struct empty_t {
+};
+
+void_t noop() {
+    return;
+}
+
+int32_t main() {
+    node_t node = [nullptr, 1];
+    node_t *ptr = &node;
+    empty_t empty;
+    noop();
+    return ptr->value + (int32_t)sizeof(empty_t);
+}

@@ -1,0 +1,8 @@
+#include("stdlib/stdio.r04")
+
+int32_t main() {
+    uint64_t first = #syscall();
+    uint64_t second = #syscall(1uL, 2uL);
+    #syscall(3uL);
+    return (int32_t)(first + second);
+}

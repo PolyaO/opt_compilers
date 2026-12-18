@@ -1,0 +1,17 @@
+uint64_t update(uint64_t value) {
+    value += 3;
+    value -= 1;
+    value *= 2;
+    value /= 2;
+    value %= 5;
+    value <<= 1;
+    value >>= 1;
+    value &= 7;
+    value |= 8;
+    value ^= 2;
+    return value;
+}
+
+uint64_t main() {
+    return update(10);
+}

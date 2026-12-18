@@ -1,0 +1,14 @@
+#include("stdlib/stdio.r04")
+
+uint64_t square(uint64_t x) {
+    return x * x;
+}
+
+uint64_t cube(uint64_t x) {
+    return square(x) * x;
+}
+
+uint64_t main() {
+    printf("result=%d\n", (uint64_t)cube(3));
+    return 0;
+}

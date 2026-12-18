@@ -1,0 +1,11 @@
+struct Pair_t {
+    uint64_t left;
+    uint64_t right;
+};
+
+Pair_t global_pair = [4, 5];
+
+uint64_t main() {
+    Pair_t local = [1, 2];
+    return global_pair.left + local.right;
+}

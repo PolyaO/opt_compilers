@@ -1,0 +1,4 @@
+uint64_t main() {
+    return 1;
+}
+)

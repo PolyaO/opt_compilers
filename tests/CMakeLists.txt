@@ -1,5 +1,3 @@
-# Пустой файл — нужен только чтобы add_executable() принял хоть один source.
-# Содержимое — пустой TU, никакого main() там нет.
 set(EMPTY_SRC "${CMAKE_CURRENT_BINARY_DIR}/empty.cpp")
 file(WRITE "${EMPTY_SRC}"
      "// Intentionally empty: satisfies add_executable() source requirement.\n")
@@ -11,17 +9,12 @@ function(add_module_test PATH NAME)
         return()
     endif()
 
-    # OBJECT, а не STATIC: .o файлы с тест-кейсами НЕ будут выброшены линкером
-    # (в статической библиотеке .o без внешних ссылок может быть отброшен,
-    # а вместе с ним и регистрация TEST_CASE через static-инициализатор).
     add_library(${NAME}_objs OBJECT ${TEST_SOURCES})
     target_link_libraries(${NAME}_objs PUBLIC
-        polk-compiler-tools Catch2::Catch2)     # Catch2 без Main — там нет main()
+        compiler-tools Catch2::Catch2 compiler-core)
     target_include_directories(${NAME}_objs PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR})
 
-    # Гранулярный бинарник. Связываем ${NAME}_objs через target_link_libraries —
-    # CMake сам добавит его .o в executable и заодно пропагирует include-пути.
     add_executable(${NAME} "${EMPTY_SRC}")
     target_link_libraries(${NAME} PRIVATE
         ${NAME}_objs Catch2::Catch2WithMain)
@@ -31,9 +24,10 @@ function(add_module_test PATH NAME)
 endfunction()
 
 add_module_test(tools/ograph ograph_tests)
-add_module_test(tools/otree  otree_tests)
-# add_module_test(lexer/...   lexer_tests)
-# ...
+add_module_test(tools/otree otree_tests)
+add_module_test(language language_tests)
+target_compile_definitions(language_tests_objs PRIVATE
+    LANGUAGE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/language")
 
 get_property(ALL_TEST_OBJECT_LIBS GLOBAL PROPERTY ALL_TEST_OBJECT_LIBS)
 if(ALL_TEST_OBJECT_LIBS)

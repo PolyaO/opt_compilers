@@ -1,0 +1,7 @@
+uint64_t main() {
+    uint64_t a = 1 + 2 * 3;
+    uint64_t b = (16 >> 2) << 1;
+    uint64_t c = ~0u;
+    uint64_t d = -5 + 8;
+    return a + b + c + d;
+}
