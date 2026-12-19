@@ -23,8 +23,7 @@ struct empty_data_t {
     empty_data_t &operator=(empty_data_t &&) noexcept = default;
 
     // глотает любые аргументы, чтобы add_node()/add_edge() без данных работали
-    template <class... Args>
-    empty_data_t(Args &&...) noexcept {}
+    template <class... Args> empty_data_t(Args &&...) noexcept {}
 
     // чтобы node_t::operator== работал и для void
     bool operator==(const empty_data_t &) const noexcept = default;
@@ -36,9 +35,8 @@ using data_storage_t = std::conditional_t<std::is_void_v<T>, empty_data_t, T>;
 // ограничение на шаблонные параметры: copyable ИЛИ void
 template <class T>
 concept data_type = std::copyable<T> || std::is_void_v<T>;
-template <data_type TnodeData, data_type TedgeData>
-class ograph_t {
-   public:
+template <data_type TnodeData, data_type TedgeData> class ograph_t {
+  public:
     class node_t;
     class edge_t;
 
@@ -69,9 +67,9 @@ class ograph_t {
     node_iterator begin() noexcept;
     node_iterator end() noexcept;
 
-    size_t edges_size() const noexcept { return _edges.size();}
-    size_t nodes_size() const noexcept { return _nodes.size();}
-    bool empty() const noexcept {return this->begin() == this->end();}
+    size_t edges_size() const noexcept { return _edges.size(); }
+    size_t nodes_size() const noexcept { return _nodes.size(); }
+    bool empty() const noexcept { return this->begin() == this->end(); }
 
     node_const_iterator begin() const noexcept;
     node_const_iterator end() const noexcept;
@@ -82,17 +80,17 @@ class ograph_t {
 
     template <class... Args>
         requires std::constructible_from<data_storage_t<TedgeData>, Args...>
-    edge_iterator add_edge(node_iterator, node_iterator,
-                           Args &&...args) noexcept;
+    edge_iterator
+    add_edge(node_iterator, node_iterator, Args &&...args) noexcept;
 
     template <class NodeFormatter, class EdgeFormatter>
-        requires(!std::is_void_v<TnodeData>) && (!std::is_void_v<TedgeData>) &&
-                std::invocable<NodeFormatter, const TnodeData &> &&
-                std::convertible_to<
+        requires(!std::is_void_v<TnodeData>) && (!std::is_void_v<TedgeData>)
+             && std::invocable<NodeFormatter, const TnodeData &>
+             && std::convertible_to<
                     std::invoke_result_t<NodeFormatter, const TnodeData &>,
-                    graphviz_node_descriptor_t> &&
-                std::invocable<EdgeFormatter, const TedgeData &> &&
-                std::convertible_to<
+                    graphviz_node_descriptor_t>
+             && std::invocable<EdgeFormatter, const TedgeData &>
+             && std::convertible_to<
                     std::invoke_result_t<EdgeFormatter, const TedgeData &>,
                     graphviz_edge_descriptor_t>
     void write_dot(std::ostream &os, NodeFormatter, EdgeFormatter) const;
@@ -106,23 +104,23 @@ class ograph_t {
     void validate() const;
 
     template <class Visitor>
-        requires(!std::is_void_v<TnodeData>) &&
-                std::is_void_v<std::invoke_result_t<Visitor, TnodeData &>>
+        requires(!std::is_void_v<TnodeData>)
+             && std::is_void_v<std::invoke_result_t<Visitor, TnodeData &>>
     void visit_nodes(Visitor &&);
 
     template <class Visitor>
-        requires(!std::is_void_v<TnodeData>) &&
-                std::is_void_v<std::invoke_result_t<Visitor, const TnodeData &>>
+        requires(!std::is_void_v<TnodeData>)
+             && std::is_void_v<std::invoke_result_t<Visitor, const TnodeData &>>
     void visit_nodes(Visitor &&) const;
 
     template <class Visitor>
-        requires(!std::is_void_v<TedgeData>) &&
-                std::is_void_v<std::invoke_result_t<Visitor, TedgeData &>>
+        requires(!std::is_void_v<TedgeData>)
+             && std::is_void_v<std::invoke_result_t<Visitor, TedgeData &>>
     void visit_edges(Visitor &&);
 
     template <class Visitor>
-        requires(!std::is_void_v<TedgeData>) &&
-                std::is_void_v<std::invoke_result_t<Visitor, const TedgeData &>>
+        requires(!std::is_void_v<TedgeData>)
+             && std::is_void_v<std::invoke_result_t<Visitor, const TedgeData &>>
     void visit_edges(Visitor &&) const;
 
     void erase(node_iterator) noexcept;
@@ -130,18 +128,17 @@ class ograph_t {
     void set_start(edge_iterator, node_iterator) noexcept;
     void set_end(edge_iterator, node_iterator) noexcept;
 
-   private:
+  private:
     template <class Strategy, class Direction, class Visitor, class NodeIt>
     static void traverse_impl(NodeIt start, Visitor &&v);
-    template <class Dir>
-    void erase_edges(std::vector<edge_iterator> &);
+    template <class Dir> void erase_edges(std::vector<edge_iterator> &);
     std::list<node_t> _nodes;
     std::list<edge_t> _edges;
 };
 
 template <data_type TnodeData, data_type TedgeData>
 class ograph_t<TnodeData, TedgeData>::edge_t {
-   public:
+  public:
     template <class... Args>
         requires std::constructible_from<data_storage_t<TedgeData>, Args...>
     edge_t(node_iterator, node_iterator, Args &&...args);
@@ -173,7 +170,7 @@ class ograph_t<TnodeData, TedgeData>::edge_t {
         return _data;
     }
 
-   private:
+  private:
     friend class ograph_t;
 
     node_iterator _start;
@@ -184,7 +181,7 @@ class ograph_t<TnodeData, TedgeData>::edge_t {
 
 template <data_type TnodeData, data_type TedgeData>
 class ograph_t<TnodeData, TedgeData>::node_t {
-   public:
+  public:
     template <class... Args>
         requires std::constructible_from<data_storage_t<TnodeData>, Args...>
     node_t(Args &&...args) : _data(std::forward<Args>(args)...) {}
@@ -202,11 +199,33 @@ class ograph_t<TnodeData, TedgeData>::node_t {
 
     bool operator==(const node_t &) const noexcept;
 
+    auto nodes_out() {
+        return edges_out()
+             | std::views::transform([](edge_iterator e) { return e->end(); });
+    }
+
+    auto nodes_in() {
+        return edges_in() | std::views::transform([](edge_iterator e) {
+                   return e->start();
+               });
+    }
+
+    auto nodes_out() const {
+        return edges_out()
+             | std::views::transform([](edge_iterator e) { return e->end(); });
+    }
+
+    auto nodes_in() const {
+        return edges_in() | std::views::transform([](edge_iterator e) {
+                   return e->start();
+               });
+    }
+
     auto edges_out() {
         return _edges_out | std::views::transform([](edge_iterator e) {
                    return e;
-               });  // views_transform для единства интерфейса с константной
-                    // версией
+               }); // views_transform для единства интерфейса с константной
+                   // версией
     }
 
     auto edges_out() const {
@@ -218,8 +237,8 @@ class ograph_t<TnodeData, TedgeData>::node_t {
     auto edges_in() {
         return _edges_in | std::views::transform([](edge_iterator e) {
                    return e;
-               });  // views_transform для единства интерфейса с константной
-                    // версией
+               }); // views_transform для единства интерфейса с константной
+                   // версией
     }
 
     auto edges_in() const {
@@ -243,7 +262,7 @@ class ograph_t<TnodeData, TedgeData>::node_t {
         return _data;
     }
 
-   private:
+  private:
     friend class ograph_t;
 
     data_storage_t<TnodeData> _data;
@@ -258,8 +277,7 @@ struct Backward {};
 enum ControlStatus { Stop, Continue };
 // универсальный хешер итераторов по адресу элемента
 struct iterator_address_hash {
-    template <class It>
-    std::size_t operator()(const It &it) const noexcept {
+    template <class It> std::size_t operator()(const It &it) const noexcept {
         return std::hash<const void *>{}(static_cast<const void *>(&*it));
     }
 };
@@ -294,13 +312,12 @@ void ograph_t<TnodeData, TedgeData>::traverse_impl(NodeIt start, Visitor &&v) {
                     if (v.visit_edge(e) == ControlStatus::Stop) return;
                 }
 
-                auto next = e->start();  // предшественник
+                auto next = e->start(); // предшественник
                 if (!processed_n.contains(next)) {
                     processed_n.emplace(next);
                     if constexpr (std::is_same_v<Strategy, BFS>)
                         q.push_back(next);
-                    else
-                        q.push_front(next);
+                    else q.push_front(next);
                 }
             }
         } else {
@@ -314,13 +331,12 @@ void ograph_t<TnodeData, TedgeData>::traverse_impl(NodeIt start, Visitor &&v) {
                     if (v.visit_edge(e) == ControlStatus::Stop) return;
                 }
 
-                auto next = e->end();  // потомок
+                auto next = e->end(); // потомок
                 if (!processed_n.contains(next)) {
                     processed_n.emplace(next);
                     if constexpr (std::is_same_v<Strategy, BFS>)
                         q.push_back(next);
-                    else
-                        q.push_front(next);
+                    else q.push_front(next);
                 }
             }
         }
@@ -328,48 +344,52 @@ void ograph_t<TnodeData, TedgeData>::traverse_impl(NodeIt start, Visitor &&v) {
 }
 template <data_type TnodeData, data_type TedgeData>
 template <class Strategy, class Direction, class Visitor>
-void ograph_t<TnodeData, TedgeData>::traverse(node_iterator start,
-                                              Visitor &&v) {
+void ograph_t<TnodeData, TedgeData>::traverse(
+    node_iterator start, Visitor &&v
+) {
     traverse_impl<Strategy, Direction>(start, std::forward<Visitor>(v));
 }
 
 template <data_type TnodeData, data_type TedgeData>
 template <class Strategy, class Direction, class Visitor>
-void ograph_t<TnodeData, TedgeData>::traverse(node_const_iterator start,
-                                              Visitor &&v) const {
+void ograph_t<TnodeData, TedgeData>::traverse(
+    node_const_iterator start, Visitor &&v
+) const {
     traverse_impl<Strategy, Direction>(start, std::forward<Visitor>(v));
 }
 
 template <data_type TnodeData, data_type TedgeData>
 template <class... Args>
     requires std::constructible_from<data_storage_t<TedgeData>, Args...>
-ograph_t<TnodeData, TedgeData>::edge_t::edge_t(node_iterator start,
-                                               node_iterator end,
-                                               Args &&...args)
-    : _start(start), _end(end), _data(std::forward<Args>(args)...) {}
+ograph_t<TnodeData, TedgeData>::edge_t::edge_t(
+    node_iterator start, node_iterator end, Args &&...args
+) : _start(start), _end(end), _data(std::forward<Args>(args)...) {}
 
 template <data_type TnodeData, data_type TedgeData>
-ograph_t<TnodeData, TedgeData>::edge_t::edge_t(node_iterator start,
-                                               node_iterator end,
-                                               data_storage_t<TedgeData> &&data)
+ograph_t<TnodeData, TedgeData>::edge_t::edge_t(
+    node_iterator start, node_iterator end, data_storage_t<TedgeData> &&data
+)
     requires(!std::is_void_v<TedgeData>)
     : _start(start), _end(end), _data(std::move(data)) {}
 
 template <data_type TnodeData, data_type TedgeData>
 bool ograph_t<TnodeData, TedgeData>::node_t::operator==(
-    const node_t &oth) const noexcept {
+    const node_t &oth
+) const noexcept {
     return _data == oth._data;
 }
 
 template <data_type TnodeData, data_type TedgeData>
 bool ograph_t<TnodeData, TedgeData>::edge_t::operator==(
-    const edge_t &oth) const noexcept {
+    const edge_t &oth
+) const noexcept {
     return _data == oth._data && *_start == *oth._start && *_end == *oth._end;
 }
 
 template <data_type TnodeData, data_type TedgeData>
 bool ograph_t<TnodeData, TedgeData>::operator==(
-    const ograph_t &oth) const noexcept {
+    const ograph_t &oth
+) const noexcept {
     return _edges == oth._edges && _nodes == oth._nodes;
 }
 template <data_type TnodeData, data_type TedgeData>
@@ -408,10 +428,11 @@ template <data_type TnodeData, data_type TedgeData>
 template <class... Args>
     requires std::constructible_from<data_storage_t<TedgeData>, Args...>
 ograph_t<TnodeData, TedgeData>::edge_iterator
-ograph_t<TnodeData, TedgeData>::add_edge(node_iterator start, node_iterator end,
-                                         Args &&...args) noexcept {
-    auto it = _edges.emplace(_edges.end(),
-                             start, end, std::forward<Args>(args)...);
+ograph_t<TnodeData, TedgeData>::add_edge(
+    node_iterator start, node_iterator end, Args &&...args
+) noexcept {
+    auto it =
+        _edges.emplace(_edges.end(), start, end, std::forward<Args>(args)...);
     start->add_edge_out(it);
     end->add_edge_in(it);
     return it;
@@ -425,20 +446,23 @@ void ograph_t<TnodeData, TedgeData>::validate() const {
     for (auto n_it = _nodes.begin(); n_it != _nodes.end(); n_it++) {
         std::unordered_set<edge_const_iterator, iterator_address_hash> marked;
         for (auto e_it :
-             n_it->edges_in()) {  // цикл по входящим рёбрам. Проверяем что
-                                  // ребро существует, не дублировано и реально
-                                  // относится к этому узлу
+             n_it->edges_in()) { // цикл по входящим рёбрам. Проверяем что
+                                 // ребро существует, не дублировано и реально
+                                 // относится к этому узлу
             if (!real_edges.contains(e_it))
                 throw std::runtime_error(
-                    "Node contains invalid iterator. input Edge doesn't exist");
+                    "Node contains invalid iterator. input Edge doesn't exist"
+                );
             if (e_it->end() != n_it)
                 throw std::runtime_error(
                     "One of node's input edges doesn't refer to node as it's "
-                    "end");
+                    "end"
+                );
             if (marked.contains(e_it))
                 throw std::runtime_error(
                     "One of node's edges is duplicated fisically (same "
-                    "edge_iterator in input edges)");
+                    "edge_iterator in input edges)"
+                );
             marked.emplace(e_it);
         }
         marked.clear();
@@ -446,49 +470,51 @@ void ograph_t<TnodeData, TedgeData>::validate() const {
             if (!real_edges.contains(e_it))
                 throw std::runtime_error(
                     "Node contains invalid iterator. output Edge doesn't "
-                    "exist");
+                    "exist"
+                );
             if (e_it->start() != n_it)
                 throw std::runtime_error(
                     "One of node's output edges doesn't refer to node as it's "
-                    "start");
+                    "start"
+                );
             if (marked.contains(e_it))
                 throw std::runtime_error(
                     "One of node's edges is duplicated fisically (same "
-                    "edge_iterator in output edges)");
+                    "edge_iterator in output edges)"
+                );
             marked.emplace(e_it);
         }
     }
-
 }
 
 template <data_type TnodeData, data_type TedgeData>
 template <class Visitor>
-    requires(!std::is_void_v<TnodeData>) &&
-            std::is_void_v<std::invoke_result_t<Visitor, TnodeData &>>
+    requires(!std::is_void_v<TnodeData>)
+         && std::is_void_v<std::invoke_result_t<Visitor, TnodeData &>>
 void ograph_t<TnodeData, TedgeData>::visit_nodes(Visitor &&visit) {
     for (auto &node : _nodes) visit(node._data);
 }
 
 template <data_type TnodeData, data_type TedgeData>
 template <class Visitor>
-    requires(!std::is_void_v<TedgeData>) &&
-            std::is_void_v<std::invoke_result_t<Visitor, TedgeData &>>
+    requires(!std::is_void_v<TedgeData>)
+         && std::is_void_v<std::invoke_result_t<Visitor, TedgeData &>>
 void ograph_t<TnodeData, TedgeData>::visit_edges(Visitor &&visit) {
     for (auto &edge : _edges) visit(edge._data);
 }
 
 template <data_type TnodeData, data_type TedgeData>
 template <class Visitor>
-    requires(!std::is_void_v<TnodeData>) &&
-            std::is_void_v<std::invoke_result_t<Visitor, const TnodeData &>>
+    requires(!std::is_void_v<TnodeData>)
+         && std::is_void_v<std::invoke_result_t<Visitor, const TnodeData &>>
 void ograph_t<TnodeData, TedgeData>::visit_nodes(Visitor &&visit) const {
     for (const auto &node : _nodes) visit(node.data());
 }
 
 template <data_type TnodeData, data_type TedgeData>
 template <class Visitor>
-    requires(!std::is_void_v<TedgeData>) &&
-            std::is_void_v<std::invoke_result_t<Visitor, const TedgeData &>>
+    requires(!std::is_void_v<TedgeData>)
+         && std::is_void_v<std::invoke_result_t<Visitor, const TedgeData &>>
 void ograph_t<TnodeData, TedgeData>::visit_edges(Visitor &&visit) const {
     for (const auto &edge : _edges) visit(edge.data());
 }
@@ -498,7 +524,8 @@ struct Out {};
 template <data_type TnodeData, data_type TedgeData>
 template <class Dir>
 void ograph_t<TnodeData, TedgeData>::erase_edges(
-    std::vector<edge_iterator> &edges) {
+    std::vector<edge_iterator> &edges
+) {
     for (auto e : edges) {
         if constexpr (std::is_same_v<Dir, In>) {
             auto &neighbor_outs = e->_start->_edges_out;
@@ -513,7 +540,8 @@ void ograph_t<TnodeData, TedgeData>::erase_edges(
 
 template <data_type TnodeData, data_type TedgeData>
 void ograph_t<TnodeData, TedgeData>::erase(
-    ograph_t<TnodeData, TedgeData>::node_iterator node_it) noexcept {
+    ograph_t<TnodeData, TedgeData>::node_iterator node_it
+) noexcept {
     erase_edges<Out>(node_it->_edges_out);
     erase_edges<In>(node_it->_edges_in);
     _nodes.erase(node_it);
@@ -521,7 +549,8 @@ void ograph_t<TnodeData, TedgeData>::erase(
 
 template <data_type TnodeData, data_type TedgeData>
 void ograph_t<TnodeData, TedgeData>::erase(
-    ograph_t<TnodeData, TedgeData>::edge_iterator edge_it) noexcept {
+    ograph_t<TnodeData, TedgeData>::edge_iterator edge_it
+) noexcept {
     auto &out = edge_it->_start->_edges_out;
     auto &in = edge_it->_end->_edges_in;
     out.erase(std::ranges::find(out, edge_it));
@@ -531,10 +560,9 @@ void ograph_t<TnodeData, TedgeData>::erase(
 
 template <data_type TnodeData, data_type TedgeData>
 void ograph_t<TnodeData, TedgeData>::set_start(
-    edge_iterator e, node_iterator new_start) noexcept {
-    if (e->_start == new_start) {
-        return;
-    }
+    edge_iterator e, node_iterator new_start
+) noexcept {
+    if (e->_start == new_start) { return; }
     // убрать дугу из списка исходящих у старого предка
     auto &old_out = e->_start->_edges_out;
     old_out.erase(std::ranges::find(old_out, e));
@@ -545,11 +573,10 @@ void ograph_t<TnodeData, TedgeData>::set_start(
 }
 
 template <data_type TnodeData, data_type TedgeData>
-void ograph_t<TnodeData, TedgeData>::set_end(edge_iterator e,
-                                             node_iterator new_end) noexcept {
-    if (e->_end == new_end) {
-        return;
-    }
+void ograph_t<TnodeData, TedgeData>::set_end(
+    edge_iterator e, node_iterator new_end
+) noexcept {
+    if (e->_end == new_end) { return; }
     // убрать дугу из списка входящих у старого потомка
     auto &old_in = e->_end->_edges_in;
     old_in.erase(std::ranges::find(old_in, e));
@@ -560,44 +587,32 @@ void ograph_t<TnodeData, TedgeData>::set_end(edge_iterator e,
 }
 template <data_type TnodeData, data_type TedgeData>
 template <class NodeFormatter, class EdgeFormatter>
-    requires(!std::is_void_v<TnodeData>) && (!std::is_void_v<TedgeData>) &&
-            std::invocable<NodeFormatter, const TnodeData &> &&
-            std::convertible_to<
+    requires(!std::is_void_v<TnodeData>) && (!std::is_void_v<TedgeData>)
+         && std::invocable<NodeFormatter, const TnodeData &>
+         && std::convertible_to<
                 std::invoke_result_t<NodeFormatter, const TnodeData &>,
-                typename ograph_t<TnodeData,
-                                  TedgeData>::graphviz_node_descriptor_t> &&
-            std::invocable<EdgeFormatter, const TedgeData &> &&
-            std::convertible_to<
+                typename ograph_t<TnodeData, TedgeData>::
+                    graphviz_node_descriptor_t>
+         && std::invocable<EdgeFormatter, const TedgeData &>
+         && std::convertible_to<
                 std::invoke_result_t<EdgeFormatter, const TedgeData &>,
-                typename ograph_t<TnodeData,
-                                  TedgeData>::graphviz_edge_descriptor_t>
-void ograph_t<TnodeData, TedgeData>::write_dot(std::ostream &os,
-                                               NodeFormatter n_fmt,
-                                               EdgeFormatter e_fmt) const {
+                typename ograph_t<TnodeData, TedgeData>::
+                    graphviz_edge_descriptor_t>
+void ograph_t<TnodeData, TedgeData>::write_dot(
+    std::ostream &os, NodeFormatter n_fmt, EdgeFormatter e_fmt
+) const {
     // Экранирование для DOT: слеши, кавычки, переводы строк/табов.
     auto escape = [](const std::string &s) {
         std::string r;
         r.reserve(s.size() + s.size() / 4);
         for (char c : s) {
             switch (c) {
-                case '\\':
-                    r += "\\\\";
-                    break;
-                case '"':
-                    r += "\\\"";
-                    break;
-                case '\n':
-                    r += "\\n";
-                    break;
-                case '\r':
-                    r += "\\r";
-                    break;
-                case '\t':
-                    r += "\\t";
-                    break;
-                default:
-                    r += c;
-                    break;
+            case '\\': r += "\\\\"; break;
+            case '"': r += "\\\""; break;
+            case '\n': r += "\\n"; break;
+            case '\r': r += "\\r"; break;
+            case '\t': r += "\\t"; break;
+            default: r += c; break;
             }
         }
         return r;
@@ -635,7 +650,8 @@ void ograph_t<TnodeData, TedgeData>::write_dot(std::ostream &os,
         auto tit = ids.find(to);
         if (fit == ids.end() || tit == ids.end()) {
             throw std::runtime_error(
-                "write_dot: edge endpoint is not present in this graph");
+                "write_dot: edge endpoint is not present in this graph"
+            );
         }
 
         os << "    n" << fit->second << " -> n" << tit->second << " [";
@@ -645,4 +661,4 @@ void ograph_t<TnodeData, TedgeData>::write_dot(std::ostream &os,
 
     os << "}\n";
 }
-}  // namespace ograph
+} // namespace ograph

@@ -1,5 +1,6 @@
 add_library(compiler-semantics STATIC
     src/semantic_analyzer.cpp
+    src/type_info.cpp
 )
 
 target_include_directories(compiler-semantics PUBLIC

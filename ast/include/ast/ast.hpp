@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -9,6 +10,7 @@
 
 #include "ast/types.hpp"
 #include "location.hh"
+#include "semantics/type_info.hpp"
 #include "tools/otree.hpp"
 
 namespace ast {
@@ -51,6 +53,7 @@ struct node_t {
 
     value_type value;
     source_location loc;
+    std::optional<semantics::object_type> type = std::nullopt;
 
     template <typename T>
     explicit node_t(T &&node_value, const source_location &location) :
@@ -142,6 +145,11 @@ class Ast : public otree::otree_t<AstNode, AstEdge> {
         return copy;
     }
 
+    semantics::TypeTable &type_table() noexcept { return type_table_; }
+    const semantics::TypeTable &type_table() const noexcept {
+        return type_table_;
+    }
+
     void write_dot(std::ostream &out) const {
         base_t::write_dot(
             out,
@@ -155,6 +163,10 @@ class Ast : public otree::otree_t<AstNode, AstEdge> {
             }
         );
     }
+
+  private:
+    semantics::TypeTable type_table_;
+    bool has_includes_ = false;
 };
 
 } // namespace ast

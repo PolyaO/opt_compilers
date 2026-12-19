@@ -288,17 +288,6 @@ inline node add_global_stmt(Parser &parser, node root, node stmt) {
     return root;
 }
 
-inline node add_include(
-    Parser &parser, node root, const source_location &name_loc, str name
-) {
-    if (name != "include") {
-        parser.add_error(
-            std::format("`#{}` is not allowed at global scope", name), name_loc
-        );
-    }
-    return root;
-}
-
 inline node connect_with_body(Parser &parser, node fn_decl, node block) {
     parser.ast().connect(fn_decl, block, ast::types::Function::BODY);
     return fn_decl;

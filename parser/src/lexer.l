@@ -78,34 +78,39 @@ void advance_location(yy::location &loc, const char *text, int length) {
     return yy::parse::make_INVALID(loc);
 }
 
-\'([^\'\\]|\\.)*\'[A-Za-z0-9_]+ {
-    p.add_error("unexpected character after character literal", loc);
-    return yy::parse::make_INVALID(loc);
-}
-
-\'([^\'\\]|\\.)*\' {
+\'((\\x[0-9a-fA-F]+)|(\\u[0-9a-fA-F]{4})|(\\U[0-9a-fA-F]{8})|(\\[0-7][0-7]?[0-7]?)|\\.|[^\'\\\n])\' {
     return yy::parse::make_CHAR_LITERAL(
         std::string(yytext, yyleng), loc
     );
 }
 
-\'([^\'\\]|\\.)* {
+\'([^\'\\\n]|\\.)*\'[A-Za-z0-9_]+ {
+    p.add_error("unexpected character after character literal", loc);
+    return yy::parse::make_INVALID(loc);
+}
+
+\'([^\'\\\n]|\\.)*\' {
+    p.add_error("multi-character character literal", loc);
+    return yy::parse::make_INVALID(loc);
+}
+
+\'([^\'\\\n]|\\.)* {
     p.add_error("unterminated character literal", loc);
     return yy::parse::make_INVALID(loc);
 }
 
-\"([^\"\\]|\\.)*\" {
+\"([^\"\\\n]|\\.)*\" {
     return yy::parse::make_STRING_LITERAL(
         std::string(yytext, yyleng), loc
     );
 }
 
-\"([^\"\\]|\\.)*\"[A-Za-z0-9_]+ {
+\"([^\"\\\n]|\\.)*\"[A-Za-z0-9_]+ {
     p.add_error("unexpected character after string literal", loc);
     return yy::parse::make_INVALID(loc);
 }
 
-\"([^\"\\]|\\.)* {
+\"([^\"\\\n]|\\.)* {
     p.add_error("unterminated string literal", loc);
     return yy::parse::make_INVALID(loc);
 }

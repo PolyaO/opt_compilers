@@ -76,6 +76,12 @@ struct Literal : node_with_edges<Literal> {
     uint8_t size = 4;
     bool is_signed = true;
 
+    // Source literal metadata used by semantic analysis.
+    bool unsuffixed = false;
+    bool out_of_range = false;
+    bool is_char = false;
+    uint64_t raw_value = 0;
+
     explicit Literal(std::string_view sv);
     Literal(uint64_t val, uint8_t sz, bool s) :
         value(val), size(sz), is_signed(s) {}
@@ -93,6 +99,7 @@ struct Literal : node_with_edges<Literal> {
         bool to_signed
     );
     Literal convert_to(uint8_t to_size, bool to_signed) const;
+    bool is_safely_convertible(uint8_t size, bool is_signed) const;
 
     template <typename IntT> operator IntT() const { return value; }
 

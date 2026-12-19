@@ -17,50 +17,18 @@ void require_compile_pass(const std::string &relative_path) {
 
 } // namespace
 
-TEST_CASE("pass/compile/check_cycles.lang", "[language][pass][compile]") {
-    require_compile_pass("pass/compile/check_cycles.lang");
-}
+#define FILENAME_TEST_CASE(filename)                    \
+    TEST_CASE(filename, "[language][pass])[compile]") { \
+        require_compile_pass(filename);                 \
+    }
 
-TEST_CASE(
-    "pass/compile/arithmetic_expressions.lang", "[language][pass][compile]"
-) {
-    require_compile_pass("pass/compile/arithmetic_expressions.lang");
-}
-
-TEST_CASE(
-    "pass/compile/bitwise_and_logical.lang", "[language][pass][compile]"
-) {
-    require_compile_pass("pass/compile/bitwise_and_logical.lang");
-}
-
-TEST_CASE("pass/compile/function_calls.lang", "[language][pass][compile]") {
-    require_compile_pass("pass/compile/function_calls.lang");
-}
-
-TEST_CASE("pass/compile/struct_values.lang", "[language][pass][compile]") {
-    require_compile_pass("pass/compile/struct_values.lang");
-}
-
-TEST_CASE("pass/compile/arrays_and_grid.lang", "[language][pass][compile]") {
-    require_compile_pass("pass/compile/arrays_and_grid.lang");
-}
-
-TEST_CASE("pass/compile/global_state.lang", "[language][pass][compile]") {
-    require_compile_pass("pass/compile/global_state.lang");
-}
-
-TEST_CASE(
-    "pass/compile/operator_precedence.lang", "[language][pass][compile]"
-) {
-    require_compile_pass("pass/compile/operator_precedence.lang");
-}
-
-TEST_CASE(
-    "pass/compile/casts_and_nullptr.lang", "[language][pass][compile]"
-) {
-    require_compile_pass("pass/compile/casts_and_nullptr.lang");
-}
-
-TEST_CASE("pass/compile/many_arguments.lang", "[language][pass][compile]") {
-    require_compile_pass("pass/compile/many_arguments.lang");
-}
+FILENAME_TEST_CASE("pass/compile/arithmetic_expressions.lang")
+FILENAME_TEST_CASE("pass/compile/arrays_and_grid.lang")
+FILENAME_TEST_CASE("pass/compile/bitwise_and_logical.lang")
+FILENAME_TEST_CASE("pass/compile/casts_and_nullptr.lang")
+FILENAME_TEST_CASE("pass/compile/check_cycles.lang")
+FILENAME_TEST_CASE("pass/compile/function_calls.lang")
+FILENAME_TEST_CASE("pass/compile/global_state.lang")
+FILENAME_TEST_CASE("pass/compile/many_arguments.lang")
+FILENAME_TEST_CASE("pass/compile/operator_precedence.lang")
+FILENAME_TEST_CASE("pass/compile/struct_values.lang")

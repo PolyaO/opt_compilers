@@ -3,6 +3,7 @@
 #include <ranges>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "ograph.hpp"
 
@@ -75,6 +76,11 @@ class otree_t : public ograph::ograph_t<TnodeData, TedgeData> {
     void erase(node_iterator n) noexcept {
         if (_root.has_value() && *_root == n) _root.reset();
         base_t::erase(n);
+    }
+
+    void erase_subtree(node_iterator n) noexcept {
+        for (node_iterator child : n->nodes_out()) this->erase_subtree(child);
+        this->erase(n);
     }
 
     // validate: инварианты графа + дерева + ацикличность

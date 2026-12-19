@@ -132,7 +132,6 @@
   program
   : %empty { $$ = make_root(parser, @$); }
   | program global_stmt { $$ = add_global_stmt(parser, $1, $2); }
-  | program HASH IDENTIFIER LPAREN STRING_LITERAL RPAREN { $$ = add_include(parser, $1, @3, $3); }
   ;
 
   global_stmt
@@ -240,6 +239,7 @@
 
   initializer
   : LBRACKET expr_list RBRACKET { $$ = make_initializer(parser, @1, std::move($2)); }
+  | LBRACE expr_list RBRACE { $$ = make_initializer(parser, @1, std::move($2)); }
   ;
 
   init_item
