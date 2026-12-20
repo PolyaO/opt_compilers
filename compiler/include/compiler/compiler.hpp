@@ -10,8 +10,6 @@
 #include "parse_driver/parse_driver.hpp"
 #include "semantics/semantic_analyzer.hpp"
 
-namespace compiler {
-
 struct CompilerError {
     std::string message;
     ast::source_location location;
@@ -25,8 +23,8 @@ class Compiler {
     Compiler(const Compiler &) = delete;
     Compiler &operator=(const Compiler &) = delete;
 
-    bool parse(std::string_view source, std::string filename = {});
     bool parse_file(const std::string &path);
+    bool analyze_semantics();
 
     bool has_errors() const noexcept { return !errors_.empty(); }
     const std::vector<CompilerError> &errors() const noexcept {
@@ -40,11 +38,9 @@ class Compiler {
     const ast::Ast &ast() const;
 
   private:
+    bool parse(std::string_view source, std::string filename = {});
     std::unique_ptr<parser::Parser> parser_;
     std::unique_ptr<semantics::SemanticAnalyzer> semantics_;
     std::vector<CompilerError> errors_;
 };
 
-} // namespace compiler
-
-using Compiler = compiler::Compiler;

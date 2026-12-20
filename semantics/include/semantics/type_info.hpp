@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -28,7 +29,7 @@ struct object_type {
     };
 
     std::vector<modifier> mods;
-    unsigned type_id = 0;
+    unsigned type_id = 0; //type number in type table
     bool _is_const = false;
 
     /** Put a pointer on top of the current type. */
@@ -113,11 +114,11 @@ class TypeTable {
     type_info &get(unsigned idx);
     const type_info &get(unsigned idx) const;
 
-    std::size_t size() const noexcept { return types.size(); }
+    size_t size() const noexcept { return types.size(); }
 
   private:
     std::vector<type_info> types;
-    std::map<std::string, unsigned, std::less<>> mapping;
+    std::map<std::string, unsigned, std::less<>> mapping; //mapa typename typenumber
 
     void insert_basic_type(std::string_view name, size_t size, bool is_signed);
 };

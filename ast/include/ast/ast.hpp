@@ -153,10 +153,16 @@ class Ast : public otree::otree_t<AstNode, AstEdge> {
     void write_dot(std::ostream &out) const {
         base_t::write_dot(
             out,
-            [](const AstNode &node) {
-                return base_t::graphviz_node_descriptor_t{
-                    {"shape", "record"}, {"label", node.repr()}
-                };
+            [this](const AstNode &node) {
+                if (node.type)
+                    return base_t::graphviz_node_descriptor_t{
+                        {"shape", "record"},
+                        {"label", node.type->repr(type_table_) + "|" + node.repr()}
+                    };
+                else
+                    return base_t::graphviz_node_descriptor_t{
+                        {"shape", "record"}, {"label", node.repr()}
+                    };
             },
             [](const AstEdge &edge) {
                 return base_t::graphviz_edge_descriptor_t{{"label", edge.name}};

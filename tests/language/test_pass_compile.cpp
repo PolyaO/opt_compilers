@@ -8,7 +8,7 @@
 namespace {
 
 void require_compile_pass(const std::string &relative_path) {
-    compiler::Compiler compiler;
+    Compiler compiler;
     const std::string path = language_file_path(relative_path);
     INFO("language file: " << path);
     REQUIRE(compiler.parse_file(path));
@@ -18,7 +18,7 @@ void require_compile_pass(const std::string &relative_path) {
 } // namespace
 
 #define FILENAME_TEST_CASE(filename)                    \
-    TEST_CASE(filename, "[language][pass])[compile]") { \
+    TEST_CASE(filename, "[language][pass][compile]") { \
         require_compile_pass(filename);                 \
     }
 

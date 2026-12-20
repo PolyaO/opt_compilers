@@ -6,7 +6,6 @@
 #include <string>
 #include <utility>
 
-namespace compiler {
 
 Compiler::Compiler() = default;
 Compiler::~Compiler() = default;
@@ -18,18 +17,21 @@ bool Compiler::parse(std::string_view source, std::string filename) {
         std::string(source), std::move(filename)
     );
 
-    int result = parser_->yyparse();
+    auto result = parser_->yyparse();
 
     for (const auto &error : parser_->errors()) {
         errors_.push_back(CompilerError{error.message, error.location});
     }
-    if (result != 0 && errors_.empty()) {
+    if (result && errors_.empty()) {
         errors_.push_back(
             CompilerError{"syntax error", ast::source_location{}}
         );
     }
+    return !result && errors_.empty(); //return TRUE
+}
 
-    if (result == 0 && parser_->errors().empty()) {
+bool Compiler::analyze_semantics() {
+    if (errors_.empty()) {
         semantics_ =
             std::make_unique<semantics::SemanticAnalyzer>(parser_->ast());
         semantics_->analyze();
@@ -37,8 +39,7 @@ bool Compiler::parse(std::string_view source, std::string filename) {
             errors_.push_back(CompilerError{error.message, error.location});
         }
     }
-
-    return result == 0 && errors_.empty();
+    return errors_.empty(); //return TRUE
 }
 
 bool Compiler::parse_file(const std::string &path) {
@@ -79,4 +80,3 @@ const ast::Ast &Compiler::ast() const {
     return parser_->ast();
 }
 
-} // namespace compiler
