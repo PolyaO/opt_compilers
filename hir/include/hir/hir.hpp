@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hir/builder.hpp"
 #include "hir/constant.hpp"
 #include "hir/function.hpp"
 #include "hir/ids.hpp"

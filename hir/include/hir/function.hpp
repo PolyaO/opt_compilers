@@ -15,6 +15,7 @@
 namespace hir {
 
 class TranslationUnit;
+class Object;
 
 /**
  * HIR function.
@@ -31,6 +32,7 @@ class Function {
     semantics::object_type type;
     std::string name;
     std::vector<Instruction> instructions;
+    std::vector<Object *> parameters;
 
     /** Allocate a fresh temporary value in the owning translation unit. */
     ValueId new_temporary();
@@ -47,15 +49,25 @@ class Function {
     void store(ValueId pointer, ValueId value);
     void assign(ValueId destination, ValueId source);
 
-    void binary(BinaryOp op, ValueId result, ValueId lhs, ValueId rhs);
-    void binary(ValueId result, BinaryOp op, ValueId lhs, ValueId rhs);
+    void binary(
+        Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs
+    );
+    void binary(
+        ValueId result, Instruction::Kind op, ValueId lhs, ValueId rhs
+    );
 
-    void unary(UnaryOp op, ValueId result, ValueId operand);
-    void unary(ValueId result, UnaryOp op, ValueId operand);
+    void unary(Instruction::Kind op, ValueId result, ValueId operand);
+    void unary(ValueId result, Instruction::Kind op, ValueId operand);
 
-    void compare(CompareOp op, ValueId result, ValueId lhs, ValueId rhs);
-    void compare(ValueId result, CompareOp op, ValueId lhs, ValueId rhs);
-    void cmp(CompareOp op, ValueId result, ValueId lhs, ValueId rhs);
+    void compare(
+        Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs
+    );
+    void compare(
+        ValueId result, Instruction::Kind op, ValueId lhs, ValueId rhs
+    );
+    void cmp(
+        Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs
+    );
 
     void call(ValueId result, ValueId callee);
     void call(
@@ -75,6 +87,16 @@ class Function {
     void syscall(ValueId result, std::initializer_list<ValueId> arguments);
     void syscall(ValueId result, std::span<const ValueId> arguments);
     void syscall(ValueId result, const std::vector<ValueId> &arguments);
+
+    void cast(
+        ValueId result,
+        ValueId operand,
+        const semantics::object_type &target_type
+    );
+
+    void label(uint32_t index);
+    void jump(uint32_t label);
+    void branch(ValueId condition, uint32_t zero_label, uint32_t nonzero_label);
 
     // Camel-case aliases matching the names from the HIR description.
     void ptrTo(ValueId result, ValueId source) {

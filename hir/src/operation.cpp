@@ -4,41 +4,87 @@
 
 namespace hir {
 
-std::string_view to_string(BinaryOp op) noexcept {
-    switch (op) {
-    case BinaryOp::Add: return "add";
-    case BinaryOp::Sub: return "sub";
-    case BinaryOp::Mul: return "mul";
-    case BinaryOp::Div: return "div";
-    case BinaryOp::Mod: return "mod";
-    case BinaryOp::And: return "and";
-    case BinaryOp::Or: return "or";
-    case BinaryOp::Xor: return "xor";
-    case BinaryOp::Shl: return "shl";
-    case BinaryOp::Shr: return "shr";
-    case BinaryOp::LogicalAnd: return "land";
-    case BinaryOp::LogicalOr: return "lor";
+namespace {
+
+using Kind = Instruction::Kind;
+
+bool is_binary(Kind kind) {
+    switch (kind) {
+    case Kind::Add:
+    case Kind::Sub:
+    case Kind::Mul:
+    case Kind::Div:
+    case Kind::Mod:
+    case Kind::And:
+    case Kind::Or:
+    case Kind::Xor:
+    case Kind::Shl:
+    case Kind::Shr:
+    case Kind::LogicalAnd:
+    case Kind::LogicalOr:
+        return true;
+    default:
+        return false;
     }
-    return "unknown";
 }
 
-std::string_view to_string(UnaryOp op) noexcept {
-    switch (op) {
-    case UnaryOp::Neg: return "neg";
-    case UnaryOp::BitNot: return "bitnot";
-    case UnaryOp::LogicalNot: return "lnot";
-    }
-    return "unknown";
+bool is_unary(Kind kind) {
+    return kind == Kind::Neg || kind == Kind::BitNot
+        || kind == Kind::LogicalNot;
 }
 
-std::string_view to_string(CompareOp op) noexcept {
+bool is_compare(Kind kind) {
+    switch (kind) {
+    case Kind::Eq:
+    case Kind::Ne:
+    case Kind::Lt:
+    case Kind::Le:
+    case Kind::Gt:
+    case Kind::Ge:
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+std::string_view to_string(Instruction::Kind op) noexcept {
     switch (op) {
-    case CompareOp::Eq: return "eq";
-    case CompareOp::Ne: return "ne";
-    case CompareOp::Lt: return "lt";
-    case CompareOp::Le: return "le";
-    case CompareOp::Gt: return "gt";
-    case CompareOp::Ge: return "ge";
+    case Instruction::Kind::PtrTo: return "ptrTo";
+    case Instruction::Kind::PtrToElm: return "ptrToElm";
+    case Instruction::Kind::PtrToFld: return "ptrToFld";
+    case Instruction::Kind::Load: return "load";
+    case Instruction::Kind::Store: return "store";
+    case Instruction::Kind::Assign: return "assign";
+    case Instruction::Kind::Add: return "add";
+    case Instruction::Kind::Sub: return "sub";
+    case Instruction::Kind::Mul: return "mul";
+    case Instruction::Kind::Div: return "div";
+    case Instruction::Kind::Mod: return "mod";
+    case Instruction::Kind::And: return "and";
+    case Instruction::Kind::Or: return "or";
+    case Instruction::Kind::Xor: return "xor";
+    case Instruction::Kind::Shl: return "shl";
+    case Instruction::Kind::Shr: return "shr";
+    case Instruction::Kind::LogicalAnd: return "land";
+    case Instruction::Kind::LogicalOr: return "lor";
+    case Instruction::Kind::Neg: return "neg";
+    case Instruction::Kind::BitNot: return "bitnot";
+    case Instruction::Kind::LogicalNot: return "lnot";
+    case Instruction::Kind::Eq: return "eq";
+    case Instruction::Kind::Ne: return "ne";
+    case Instruction::Kind::Lt: return "lt";
+    case Instruction::Kind::Le: return "le";
+    case Instruction::Kind::Gt: return "gt";
+    case Instruction::Kind::Ge: return "ge";
+    case Instruction::Kind::Call: return "call";
+    case Instruction::Kind::Return: return "ret";
+    case Instruction::Kind::Syscall: return "syscall";
+    case Instruction::Kind::Cast: return "cast";
+    case Instruction::Kind::Label: return "label";
+    case Instruction::Kind::Jump: return "jump";
+    case Instruction::Kind::Branch: return "branch";
     }
     return "unknown";
 }
@@ -55,30 +101,6 @@ ValueId Instruction::operand(size_t index) const {
     return operands_[index];
 }
 
-BinaryOp Instruction::binary_op() const {
-    if (kind_ != Kind::Binary)
-        throw std::logic_error(
-            "hir::Instruction: instruction is not a binary operation"
-        );
-    return binary_op_;
-}
-
-UnaryOp Instruction::unary_op() const {
-    if (kind_ != Kind::Unary)
-        throw std::logic_error(
-            "hir::Instruction: instruction is not a unary operation"
-        );
-    return unary_op_;
-}
-
-CompareOp Instruction::compare_op() const {
-    if (kind_ != Kind::Compare)
-        throw std::logic_error(
-            "hir::Instruction: instruction is not a comparison"
-        );
-    return compare_op_;
-}
-
 uint32_t Instruction::field_index() const {
     if (kind_ != Kind::PtrToFld)
         throw std::logic_error(
@@ -87,8 +109,24 @@ uint32_t Instruction::field_index() const {
     return field_index_;
 }
 
+uint32_t Instruction::label_index() const {
+    if (kind_ != Kind::Label && kind_ != Kind::Jump)
+        throw std::logic_error(
+            "hir::Instruction: instruction has no label index"
+        );
+    return label_index_;
+}
+
+const semantics::object_type &Instruction::cast_type() const {
+    if (kind_ != Kind::Cast || !cast_type_.has_value())
+        throw std::logic_error(
+            "hir::Instruction: instruction is not a cast operation"
+        );
+    return *cast_type_;
+}
+
 ValueId Instruction::lhs() const {
-    if (kind_ != Kind::Binary && kind_ != Kind::Compare)
+    if (!is_binary(kind_) && !is_compare(kind_))
         throw std::logic_error(
             "hir::Instruction: instruction has no left operand"
         );
@@ -96,7 +134,7 @@ ValueId Instruction::lhs() const {
 }
 
 ValueId Instruction::rhs() const {
-    if (kind_ != Kind::Binary && kind_ != Kind::Compare)
+    if (!is_binary(kind_) && !is_compare(kind_))
         throw std::logic_error(
             "hir::Instruction: instruction has no right operand"
         );
@@ -104,8 +142,8 @@ ValueId Instruction::rhs() const {
 }
 
 ValueId Instruction::base() const {
-    if (kind_ != Kind::PtrTo && kind_ != Kind::PtrToElm &&
-        kind_ != Kind::PtrToFld)
+    if (kind_ != Kind::PtrTo && kind_ != Kind::PtrToElm
+        && kind_ != Kind::PtrToFld)
         throw std::logic_error("hir::Instruction: instruction has no base");
     return operand(0);
 }
@@ -166,6 +204,30 @@ std::optional<ValueId> Instruction::return_value() const {
         throw std::logic_error("hir::Instruction: instruction is not a ret");
     if (operands_.empty()) return std::nullopt;
     return operands_[0];
+}
+
+ValueId Instruction::condition() const {
+    if (kind_ != Kind::Branch)
+        throw std::logic_error(
+            "hir::Instruction: instruction is not a branch"
+        );
+    return operand(0);
+}
+
+uint32_t Instruction::zero_label() const {
+    if (kind_ != Kind::Branch)
+        throw std::logic_error(
+            "hir::Instruction: instruction is not a branch"
+        );
+    return (uint32_t)operand(1);
+}
+
+uint32_t Instruction::nonzero_label() const {
+    if (kind_ != Kind::Branch)
+        throw std::logic_error(
+            "hir::Instruction: instruction is not a branch"
+        );
+    return (uint32_t)operand(2);
 }
 
 } // namespace hir

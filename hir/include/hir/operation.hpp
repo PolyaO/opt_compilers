@@ -9,52 +9,18 @@
 #include <vector>
 
 #include "hir/ids.hpp"
+#include "semantics/type_info.hpp"
 
 namespace hir {
-
-/** Arithmetic/logical binary operations (`binary.*`). */
-enum class BinaryOp : uint8_t {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Mod,
-    And,
-    Or,
-    Xor,
-    Shl,
-    Shr,
-    LogicalAnd,
-    LogicalOr,
-};
-
-/** Unary operations (`unary.*`). */
-enum class UnaryOp : uint8_t {
-    Neg,
-    BitNot,
-    LogicalNot,
-};
-
-/** Comparison operations (`cmp.*`). */
-enum class CompareOp : uint8_t {
-    Eq,
-    Ne,
-    Lt,
-    Le,
-    Gt,
-    Ge,
-};
-
-std::string_view to_string(BinaryOp op) noexcept;
-std::string_view to_string(UnaryOp op) noexcept;
-std::string_view to_string(CompareOp op) noexcept;
 
 /**
  * Single HIR instruction.
  *
- * The instruction is a tagged value.  Instructions that produce a temporary
- * value keep it in `result`; the remaining operands are stored in source
- * order in `operands`.
+ * The instruction is a tagged value.  The kind of an instruction is also the
+ * operation it performs: arithmetic, unary and comparison operations live in
+ * the same enum together with memory, pointer, call and control-flow
+ * instructions.  Instructions that produce a temporary value keep it in
+ * `result`; the remaining operands are stored in source order in `operands`.
  *
  * Operand layout for every instruction:
  *   PtrTo       : result = ptrTo(operands[0])
@@ -63,28 +29,60 @@ std::string_view to_string(CompareOp op) noexcept;
  *   Load        : result = load(operands[0])
  *   Store       : store(operands[0], operands[1])
  *   Assign      : assign(operands[0], operands[1])
- *   Binary      : result = binary.<op>(operands[0], operands[1])
- *   Unary       : result = unary.<op>(operands[0])
- *   Compare     : result = cmp.<op>(operands[0], operands[1])
+ *   Add/Sub/... : result = binary.<op>(operands[0], operands[1])
+ *   Neg/...     : result = unary.<op>(operands[0])
+ *   Eq/Ne/...   : result = cmp.<op>(operands[0], operands[1])
  *   Call        : result = call(operands[0], operands[1...])
  *   Return      : ret() or ret(operands[0])
  *   Syscall     : result = syscall(operands...)
+ *   Cast        : result = cast<cast_type>(operands[0])
+ *   Label       : label(label_index)
+ *   Jump        : jump label_index
+ *   Branch      : branch operands[0], operands[1] if zero,
+ *                 operands[2] if non-zero
  */
 class Instruction {
   public:
-    enum class Kind {
+    enum class Kind : uint8_t {
         PtrTo,
         PtrToElm,
         PtrToFld,
         Load,
         Store,
         Assign,
-        Binary,
-        Unary,
-        Compare,
+
+        Add,
+        Sub,
+        Mul,
+        Div,
+        Mod,
+        And,
+        Or,
+        Xor,
+        Shl,
+        Shr,
+        LogicalAnd,
+        LogicalOr,
+
+        Neg,
+        BitNot,
+        LogicalNot,
+
+        Eq,
+        Ne,
+        Lt,
+        Le,
+        Gt,
+        Ge,
+
         Call,
         Return,
         Syscall,
+
+        Cast,
+        Label,
+        Jump,
+        Branch,
     };
 
     Kind kind() const noexcept { return kind_; }
@@ -97,10 +95,9 @@ class Instruction {
     size_t operand_count() const noexcept { return operands_.size(); }
     ValueId operand(size_t index) const;
 
-    BinaryOp binary_op() const;
-    UnaryOp unary_op() const;
-    CompareOp compare_op() const;
     uint32_t field_index() const;
+    uint32_t label_index() const;
+    const semantics::object_type &cast_type() const;
 
     // Named accessors for operands of particular instructions.
     ValueId lhs() const;
@@ -119,6 +116,10 @@ class Instruction {
     std::span<const ValueId> arguments() const;
     std::optional<ValueId> return_value() const;
 
+    ValueId condition() const;
+    uint32_t zero_label() const;
+    uint32_t nonzero_label() const;
+
     friend bool operator==(const Instruction &, const Instruction &) = default;
 
   private:
@@ -128,26 +129,23 @@ class Instruction {
         Kind kind,
         std::optional<ValueId> result,
         std::vector<ValueId> operands,
-        BinaryOp binary_op = BinaryOp::Add,
-        UnaryOp unary_op = UnaryOp::Neg,
-        CompareOp compare_op = CompareOp::Eq,
-        uint32_t field_index = 0
+        uint32_t field_index = 0,
+        uint32_t label_index = 0,
+        std::optional<semantics::object_type> cast_type = std::nullopt
     ) :
         kind_(kind),
         result_(result),
         operands_(std::move(operands)),
-        binary_op_(binary_op),
-        unary_op_(unary_op),
-        compare_op_(compare_op),
-        field_index_(field_index) {}
+        field_index_(field_index),
+        label_index_(label_index),
+        cast_type_(std::move(cast_type)) {}
 
     Kind kind_;
     std::optional<ValueId> result_;
     std::vector<ValueId> operands_;
-    BinaryOp binary_op_ = BinaryOp::Add;
-    UnaryOp unary_op_ = UnaryOp::Neg;
-    CompareOp compare_op_ = CompareOp::Eq;
     uint32_t field_index_ = 0;
+    uint32_t label_index_ = 0;
+    std::optional<semantics::object_type> cast_type_;
 };
 
 } // namespace hir

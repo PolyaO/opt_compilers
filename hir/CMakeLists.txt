@@ -1,4 +1,5 @@
 add_library(compiler-hir STATIC
+    src/builder.cpp
     src/constant.cpp
     src/function.cpp
     src/operation.cpp
