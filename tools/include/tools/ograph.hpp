@@ -612,6 +612,8 @@ void ograph_t<TnodeData, TedgeData>::write_dot(
             case '\n': r += "\\n"; break;
             case '\r': r += "\\r"; break;
             case '\t': r += "\\t"; break;
+            case '<': r += "\\<"; break;
+            case '>': r += "\\>"; break;
             default: r += c; break;
             }
         }

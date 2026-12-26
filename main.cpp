@@ -47,7 +47,6 @@ int main(int argc, char **argv) {
         display_errors(compiler, path);
         o1.close();
         o2.close();
-        std::cerr << "myau" << std::endl;
         return 1;
     }
     compiler.emit_dot(o1);
@@ -55,7 +54,6 @@ int main(int argc, char **argv) {
         display_errors(compiler, path);
         o1.close();
         o2.close();
-        std::cerr << "myau2222" << std::endl;
         return 1;
     }
     compiler.emit_dot(o2);

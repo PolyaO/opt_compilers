@@ -33,6 +33,13 @@ void require_semantic_error(
 
 } // namespace
 
+TEST_CASE("fail/semantic/use_outside_the_scope.lang", "[language][fail][semantic]") {
+    require_semantic_error(
+        "fail/semantic/use_outside_the_scope.lang",
+        "use of undeclared identifier 'i'"
+    );
+}
+
 TEST_CASE("fail/semantic/undeclared_identifier.lang", "[language][fail][semantic]") {
     require_semantic_error(
         "fail/semantic/undeclared_identifier.lang",
