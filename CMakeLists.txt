@@ -51,6 +51,7 @@ add_subdirectory(tools)
 add_subdirectory(ast)
 add_subdirectory(parser)
 add_subdirectory(semantics)
+add_subdirectory(hir)
 add_subdirectory(compiler "${CMAKE_CURRENT_BINARY_DIR}/internal_compiler")
 
 add_executable(compiler main.cpp)

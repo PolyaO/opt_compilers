@@ -96,8 +96,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "fail/semantic/assignment_to_non_lvalue.lang",
-    "[language][fail][semantic]"
+    "fail/semantic/assignment_to_non_lvalue.lang", "[language][fail][semantic]"
 ) {
     require_semantic_error(
         "fail/semantic/assignment_to_non_lvalue.lang",
@@ -111,5 +110,14 @@ TEST_CASE(
     require_semantic_error(
         "fail/semantic/wrong_argument_count.lang",
         "wrong number of arguments to 'add': expected 2, got 1"
+    );
+}
+
+TEST_CASE(
+    "fail/semantic/nested_array_row_too_long.lang", "[language][fail][semantic]"
+) {
+    require_semantic_error(
+        "fail/semantic/nested_array_row_too_long.lang",
+        "too many initializers for array"
     );
 }
