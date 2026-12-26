@@ -1,5 +1,3 @@
-#include "semantics/semantic_analyzer.hpp"
-
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -12,7 +10,10 @@
 #include <utility>
 #include <vector>
 
+#include "ast/ast.hpp"
 #include "ast/types.hpp"
+#include "semantics/semantic_analyzer.hpp"
+#include "semantics/type_info.hpp"
 
 namespace semantics {
 
@@ -682,14 +683,16 @@ bool SemanticAnalyzer::validate_initializer(
     }
 
     if (destination.is_array(tb_)) {
-        uint64_t total_capacity = 1;
-        unsigned array_dims = 0;
+        std::vector<uint64_t> dims;
         Type base_element = destination;
         while (base_element.is_array(tb_)) {
-            total_capacity *= base_element.mods.back().count;
-            ++array_dims;
+            dims.push_back(base_element.mods.back().count);
             base_element = base_element.pointee_type(tb_);
         }
+        const unsigned array_dims = static_cast<unsigned>(dims.size());
+
+        uint64_t total_capacity = 1;
+        for (uint64_t dim : dims) total_capacity *= dim;
 
         uint64_t consumed = 0;
 
@@ -712,8 +715,17 @@ bool SemanticAnalyzer::validate_initializer(
             return validate_scalar_value(child, base_element);
         };
 
+        auto subarray_type = [&](unsigned remaining_dims) {
+            Type current = destination;
+            unsigned to_pop = array_dims - remaining_dims;
+            while (to_pop-- > 0) current = current.pointee_type(tb_);
+            return current;
+        };
+
         auto consume_array_list =
             [&](auto &&self, node list_node, unsigned remaining_dims) -> bool {
+            list_node->data().type = subarray_type(remaining_dims);
+
             bool has_initializer = false;
             bool has_expression = false;
             for (node child : list_node->nodes_out()) {
@@ -728,7 +740,33 @@ bool SemanticAnalyzer::validate_initializer(
                 return false;
             }
 
+            uint64_t max_children = 0;
+            if (has_expression) {
+                // Flat form: a list at this level initializes the whole
+                // remaining subarray, so its length is bounded by the total
+                // capacity of the remaining dimensions.
+                uint64_t remaining_capacity = 1;
+                size_t first_dim = dims.size() - remaining_dims;
+                for (size_t i = first_dim; i < dims.size(); ++i)
+                    remaining_capacity *= dims[i];
+                max_children = remaining_capacity;
+            } else {
+                // Nested form: the list itself represents an array at this
+                // level, so it cannot have more elements than this
+                // dimension.
+                max_children = dims[dims.size() - remaining_dims];
+            }
+
+            uint64_t list_consumed = 0;
             for (node child : list_node->nodes_out()) {
+                if (list_consumed >= max_children) {
+                    add_error(
+                        "too many initializers for array", child->data().loc
+                    );
+                    return false;
+                }
+                ++list_consumed;
+
                 if (child->data().is<Initializer>()) {
                     if (remaining_dims > 1) {
                         if (!self(self, child, remaining_dims - 1))
@@ -857,7 +895,6 @@ SemanticAnalyzer::check_assignment(node assign_node) {
     auto left = find_child(assign_node, Assign::LEFT);
     auto right = find_child(assign_node, Assign::RIGHT);
     if (!left.has_value() || !right.has_value()) return std::nullopt;
-
     if ((*left)->data().is<Declare>()) {
         if (assign_node->data().is<Assign>()
             && !assign_node->data().get<Assign>().op.empty()) {
@@ -1421,8 +1458,8 @@ SemanticAnalyzer::check_expr(node expression) {
             bool compatible =
                 assignment_compatible(param, *arg_type, true, args[i]);
             if (!compatible) {
-                // Arrays passed to pointer parameters decay above; this is a
-                // hard mismatch.
+                // Arrays passed to pointer parameters decay above; this is
+                // a hard mismatch.
                 add_error(
                     "incompatible argument type for parameter "
                         + std::to_string(i + 1),
@@ -1497,7 +1534,6 @@ bool SemanticAnalyzer::check_block(node block, bool reuse_scope) {
     if (!reuse_scope) scopes_.pop_back();
     return ok;
 }
-
 bool SemanticAnalyzer::check_stmt(node statement) {
     if (statement->data().is<Block>()) { return check_block(statement, false); }
 
@@ -1880,7 +1916,6 @@ void SemanticAnalyzer::check_function(node function) {
     if (!body.has_value()) return;
 
     if (is_main) main_defined_ = true;
-
     scopes_.emplace_back();
     for (const auto &p : params) {
         Symbol param_symbol;

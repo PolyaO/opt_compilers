@@ -3,3 +3,4 @@ build
 *.md
 *.dot
 *.png
+.continue/
