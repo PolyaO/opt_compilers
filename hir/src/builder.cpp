@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -138,6 +136,7 @@ class Builder {
 
     void store_to(Storage target, ValueId value);
     Storage field_storage(Storage base, uint32_t field);
+    Storage element_storage(Storage base, uint64_t index);
     Storage array_element_storage(
         Storage base, const std::vector<uint64_t> &dims, uint64_t offset
     );
@@ -813,6 +812,12 @@ Builder::Storage Builder::field_storage(Storage base, uint32_t field) {
     return Storage{false, pointer};
 }
 
+Builder::Storage Builder::element_storage(Storage base, uint64_t index) {
+    ValueId pointer = new_temporary();
+    current_function().ptr_to_elem(pointer, base.value, index_constant(index));
+    return Storage{false, pointer};
+}
+
 Builder::Storage Builder::array_element_storage(
     Storage base, const std::vector<uint64_t> &dims, uint64_t offset
 ) {
@@ -845,54 +850,55 @@ void Builder::lower_initializer(
     }
 
     if (type.is_array(tb_)) {
-        object_type element = type;
         std::vector<uint64_t> dims;
-        while (element.is_array(tb_)) {
-            dims.push_back(element.mods.back().count);
-            element = element.pointee_type(tb_);
+        object_type remaining_type = type;
+        while (remaining_type.is_array(tb_)) {
+            dims.push_back(remaining_type.mods.back().count);
+            remaining_type = remaining_type.pointee_type(tb_);
+        }
+
+        std::vector<Node> elements = children(initializer);
+
+        // Semantic analysis guarantees that a multi-dimensional list uses
+        // either the nested form at every level or the flat form, and that
+        // every nested list fits its dimension.  Nested lists are already
+        // annotated with their subarray type, so we can recurse directly.
+        bool nested = dims.size() > 1 && !elements.empty();
+        if (nested) {
+            for (Node child : elements) {
+                if (!child->data().is<ast::types::Initializer>()) {
+                    nested = false;
+                    break;
+                }
+            }
+        }
+
+        if (nested) {
+            for (size_t i = 0; i < elements.size(); ++i) {
+                Node child = elements[i];
+                Storage element_target = element_storage(target, (uint64_t)i);
+                lower_initializer(element_target, type_of(child), child);
+            }
+            return;
         }
 
         uint64_t capacity = 1;
         for (uint64_t dim : dims) capacity *= dim;
         uint64_t consumed = 0;
-        unsigned remaining_dims = (unsigned)dims.size();
-
-        std::function<void(Node, unsigned)> consume = [&](Node list_node,
-                                                          unsigned rem_dims) {
-            for (Node child : children(list_node)) {
-                if (child->data().is<ast::types::Initializer>()) {
-                    if (rem_dims > 1) {
-                        consume(child, rem_dims - 1);
-                        continue;
-                    }
-                    if (consumed >= capacity)
-                        throw std::runtime_error(
-                            "hir builder: too many initializers for array"
-                        );
-                    Storage element_target =
-                        array_element_storage(target, dims, consumed);
-                    ++consumed;
-                    if (!element.is_struct(tb_))
-                        throw std::runtime_error(
-                            "hir builder: initializer list for scalar array "
-                            "element"
-                        );
-                    lower_initializer(element_target, element, child);
-                    continue;
-                }
-
-                if (consumed >= capacity)
-                    throw std::runtime_error(
-                        "hir builder: too many initializers for array"
-                    );
-                Storage element_target =
-                    array_element_storage(target, dims, consumed);
-                ++consumed;
-                ValueId value = lower_expr(child);
-                store_to(element_target, value);
+        for (Node child : elements) {
+            if (consumed >= capacity)
+                throw std::runtime_error(
+                    "hir builder: too many initializers for array"
+                );
+            Storage element_target =
+                array_element_storage(target, dims, consumed);
+            ++consumed;
+            if (child->data().is<ast::types::Initializer>()) {
+                lower_initializer(element_target, type_of(child), child);
+            } else {
+                store_to(element_target, lower_expr(child));
             }
-        };
-        consume(initializer, remaining_dims);
+        }
         return;
     }
 
