@@ -10,4 +10,5 @@ target_include_directories(compiler-core PUBLIC
 target_link_libraries(compiler-core PUBLIC
     compiler-parser
     compiler-semantics
+    compiler-hir
 )
