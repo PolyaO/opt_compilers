@@ -27,7 +27,7 @@ class Builder {
   public:
     explicit Builder(ast::Ast &ast) :
         ast_(ast), tb_(ast.type_table()),
-        unit_(std::make_unique<TranslationUnit>()) {}
+        unit_(std::make_unique<TranslationUnit>(tb_)) {}
 
     std::unique_ptr<TranslationUnit> run();
 

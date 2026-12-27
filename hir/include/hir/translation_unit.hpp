@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <iosfwd>
 #include <string>
 
 #include "hir/constant.hpp"
@@ -26,6 +27,8 @@ namespace hir {
 class TranslationUnit {
   public:
     TranslationUnit() = default;
+    explicit TranslationUnit(const semantics::TypeTable &type_table) :
+        type_table_(&type_table) {}
     TranslationUnit(const TranslationUnit &) = delete;
     TranslationUnit &operator=(const TranslationUnit &) = delete;
     TranslationUnit(TranslationUnit &&) = delete;
@@ -109,6 +112,17 @@ class TranslationUnit {
 
     Value &value(ValueId id);
     const Value &value(ValueId id) const;
+
+    /**
+     * Print a deterministic human-readable representation of the translation
+     * unit to `out`.  Temporaries are listed only inside function instruction
+     * dumps.  If the unit was created without a type table, type names fall
+     * back to an internal `type#<id>` notation.
+     */
+    void dump(std::ostream &out) const;
+
+  private:
+    const semantics::TypeTable *type_table_ = nullptr;
 };
 
 } // namespace hir

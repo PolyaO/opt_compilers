@@ -31,9 +31,10 @@ void display_errors(const Compiler &compiler, const std::string &path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) {
+    if (argc != 5) {
         std::cerr << "usage: " << argv[0]
-                  << " <source-file> <outp_file_tree1> <outp_file_tree2> \n";
+                  << " <source-file> <outp_file_tree1> <outp_file_tree2> "
+                     "<outp_file_hir>\n";
         return 1;
     }
 
@@ -57,5 +58,23 @@ int main(int argc, char **argv) {
         return 1;
     }
     compiler.emit_dot(o2);
+    if (!compiler.build_hir()) {
+        display_errors(compiler, path);
+        o1.close();
+        o2.close();
+        return 1;
+    }
+
+    std::ofstream o3(argv[4]);
+    if (!o3) {
+        std::cerr << "error: can not open file: " << argv[4] << '\n';
+        o1.close();
+        o2.close();
+        return 1;
+    }
+    compiler.emit_hir(o3);
+    o1.close();
+    o2.close();
+    o3.close();
     return 0;
 }

@@ -13,6 +13,7 @@ Compiler::~Compiler() = default;
 bool Compiler::parse(std::string_view source, std::string filename) {
     errors_.clear();
     semantics_.reset();
+    hir_.reset();
     parser_ = std::make_unique<parser::Parser>(
         std::string(source), std::move(filename)
     );
@@ -42,12 +43,26 @@ bool Compiler::analyze_semantics() {
     return errors_.empty(); //return TRUE
 }
 
+bool Compiler::build_hir() {
+    if (!errors_.empty()) return false;
+    if (semantics_ == nullptr) return false;
+    hir_ = hir::build_hir(parser_->ast());
+    if (hir_ == nullptr) {
+        errors_.push_back(
+            CompilerError{"HIR build failed", ast::source_location{}}
+        );
+        return false;
+    }
+    return true;
+}
+
 bool Compiler::parse_file(const std::string &path) {
     std::ifstream file(path);
     if (!file) {
         errors_.clear();
         parser_.reset();
         semantics_.reset();
+        hir_.reset();
         errors_.push_back(
             CompilerError{"can not open file: " + path, ast::source_location{}}
         );
@@ -70,6 +85,11 @@ void Compiler::emit_dot(std::ostream &out) const {
     parser_->ast().write_dot(out);
 }
 
+void Compiler::emit_hir(std::ostream &out) const {
+    if (hir_ == nullptr) return;
+    hir_->dump(out);
+}
+
 ast::Ast &Compiler::ast() {
     if (!parser_) throw std::logic_error("Compiler::ast: parse not called");
     return parser_->ast();
@@ -78,5 +98,17 @@ ast::Ast &Compiler::ast() {
 const ast::Ast &Compiler::ast() const {
     if (!parser_) throw std::logic_error("Compiler::ast: parse not called");
     return parser_->ast();
+}
+
+hir::TranslationUnit &Compiler::hir() {
+    if (hir_ == nullptr)
+        throw std::logic_error("Compiler::hir: HIR not built");
+    return *hir_;
+}
+
+const hir::TranslationUnit &Compiler::hir() const {
+    if (hir_ == nullptr)
+        throw std::logic_error("Compiler::hir: HIR not built");
+    return *hir_;
 }
 
