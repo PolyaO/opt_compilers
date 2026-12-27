@@ -34,8 +34,11 @@ class Function {
     std::vector<Instruction> instructions;
     std::vector<Object *> parameters;
 
-    /** Allocate a fresh temporary value in the owning translation unit. */
-    ValueId new_temporary();
+    /**
+     * Allocate a fresh temporary object of the given type and return its
+     * bound temporary value.
+     */
+    ValueId new_temporary(const semantics::object_type &type);
 
     // ------------------------------------------------------------------
     // HIR operations.  Every operation accepts the result value explicitly
@@ -49,36 +52,26 @@ class Function {
     void store(ValueId pointer, ValueId value);
     void assign(ValueId destination, ValueId source);
 
-    void binary(
-        Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs
-    );
-    void binary(
-        ValueId result, Instruction::Kind op, ValueId lhs, ValueId rhs
-    );
+    void binary(Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs);
+    void binary(ValueId result, Instruction::Kind op, ValueId lhs, ValueId rhs);
 
     void unary(Instruction::Kind op, ValueId result, ValueId operand);
     void unary(ValueId result, Instruction::Kind op, ValueId operand);
 
-    void compare(
-        Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs
-    );
-    void compare(
-        ValueId result, Instruction::Kind op, ValueId lhs, ValueId rhs
-    );
-    void cmp(
-        Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs
-    );
+    void
+    compare(Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs);
+    void
+    compare(ValueId result, Instruction::Kind op, ValueId lhs, ValueId rhs);
+    void cmp(Instruction::Kind op, ValueId result, ValueId lhs, ValueId rhs);
 
     void call(ValueId result, ValueId callee);
     void call(
         ValueId result, ValueId callee, std::initializer_list<ValueId> arguments
     );
-    void call(
-        ValueId result, ValueId callee, std::span<const ValueId> arguments
-    );
-    void call(
-        ValueId result, ValueId callee, const std::vector<ValueId> &arguments
-    );
+    void
+    call(ValueId result, ValueId callee, std::span<const ValueId> arguments);
+    void
+    call(ValueId result, ValueId callee, const std::vector<ValueId> &arguments);
 
     void ret();
     void ret(ValueId value);
@@ -99,9 +92,7 @@ class Function {
     void branch(ValueId condition, uint32_t zero_label, uint32_t nonzero_label);
 
     // Camel-case aliases matching the names from the HIR description.
-    void ptrTo(ValueId result, ValueId source) {
-        ptr_to(result, source);
-    }
+    void ptrTo(ValueId result, ValueId source) { ptr_to(result, source); }
     void ptrToElm(ValueId result, ValueId base, ValueId index) {
         ptr_to_elem(result, base, index);
     }
@@ -113,13 +104,8 @@ class Function {
     friend class TranslationUnit;
 
     Function(
-        semantics::object_type type,
-        std::string name,
-        TranslationUnit *owner
-    ) :
-        type(std::move(type)),
-        name(std::move(name)),
-        owner_(owner) {}
+        semantics::object_type type, std::string name, TranslationUnit *owner
+    ) : type(std::move(type)), name(std::move(name)), owner_(owner) {}
 
     TranslationUnit *owner_ = nullptr;
 };

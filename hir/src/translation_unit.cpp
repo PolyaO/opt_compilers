@@ -353,9 +353,11 @@ ValueId TranslationUnit::create_function(
     return id;
 }
 
-ValueId TranslationUnit::create_temporary() {
+ValueId TranslationUnit::create_temporary(const semantics::object_type &type) {
+    temporary_objects.push_back(Object(type, {}, false));
+    Object *object = &temporary_objects.back();
     ValueId id = (ValueId)values.size();
-    values.push_back(Value(id));
+    values.push_back(Value(id, object, true));
     return id;
 }
 
@@ -392,7 +394,14 @@ void TranslationUnit::dump(std::ostream &out) const {
                 << "\" : " << format_type(function.type, type_table_)
                 << '\n';
         }
-        // Temporaries are not listed in the values section.
+    }
+
+    out << "## Temporaries\n";
+    for (const Value &value : values) {
+        if (!value.is_temporary()) continue;
+        const Object &object = value.as_temporary_object();
+        out << "v" << value.id() << ": temporary : "
+            << format_type(object.type, type_table_) << '\n';
     }
 
     out << "## Functions\n";
