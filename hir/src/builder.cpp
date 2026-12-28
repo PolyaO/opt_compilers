@@ -115,12 +115,8 @@ class Builder {
     // ------------------------------------------------------------------
 
     Function &current_function();
-    ValueId new_temporary(const object_type &type);
+    ValueId new_temporary();
     uint32_t new_label() { return next_label_++; }
-
-    const object_type &value_type(ValueId id) const;
-    object_type pointer_to(const object_type &type) const;
-    object_type decayed_type(const object_type &array_type) const;
 
     ValueId lower_expr(Node expression);
     ValueId lower_address(Node addr);
@@ -135,53 +131,21 @@ class Builder {
     ValueId lower_assignment(Node expression, bool need_value);
 
     ValueId read_lvalue(LValue lvalue, const object_type &type);
-    ValueId write_lvalue(
-        LValue lvalue, ValueId value, bool need_value, const object_type &type
-    );
-    ValueId decay_array(LValue lvalue, const object_type &array_type);
+    ValueId write_lvalue(LValue lvalue, ValueId value, bool need_value);
+    ValueId decay_array(LValue lvalue);
 
     void store_to(Storage target, ValueId value);
-    Storage
-    field_storage(Storage base, uint32_t field, const object_type &field_type);
-    Storage element_storage(
-        Storage base, uint64_t index, const object_type &array_type
-    );
+    Storage field_storage(Storage base, uint32_t field);
+    Storage element_storage(Storage base, uint64_t index);
     Storage array_element_storage(
-        Storage base,
-        const std::vector<uint64_t> &dims,
-        uint64_t offset,
-        const object_type &array_type
+        Storage base, const std::vector<uint64_t> &dims, uint64_t offset
     );
     void lower_initializer(
         Storage target, const object_type &type, Node initializer
     );
 
-    ValueId emit_binary(
-        std::string_view op,
-        ValueId lhs,
-        ValueId rhs,
-        const object_type &result_type
-    );
-    ValueId emit_unary(
-        std::string_view op, ValueId operand, const object_type &result_type
-    );
-    ValueId cast_value(ValueId value, const object_type &target_type);
-    ValueId emit_offset_arithmetic(
-        ValueId base,
-        ValueId index,
-        const object_type &index_type,
-        size_t scale,
-        bool subtract,
-        const object_type &result_pointer_type
-    );
-    ValueId emit_pointer_arithmetic(
-        ValueId pointer,
-        const object_type &pointer_type,
-        ValueId index,
-        const object_type &index_type,
-        bool subtract,
-        const object_type &result_pointer_type
-    );
+    ValueId emit_binary(std::string_view op, ValueId lhs, ValueId rhs);
+    ValueId emit_unary(std::string_view op, ValueId operand);
     bool same_type(const object_type &a, const object_type &b) const;
 };
 
@@ -197,27 +161,6 @@ object_type Builder::builtin_type(std::string_view name) const {
     object_type type;
     type.type_id = tb_.get_id(name);
     return type;
-}
-
-const object_type &Builder::value_type(ValueId id) const {
-    const Value &value = unit_->value(id);
-    if (value.is_object()) return value.as_object().type;
-    if (value.is_constant()) return value.as_constant().type;
-    if (value.is_function()) return value.as_function().type;
-    if (value.is_temporary()) return value.as_temporary_object().type;
-    throw std::runtime_error("hir builder: value has no associated type");
-}
-
-object_type Builder::pointer_to(const object_type &type) const {
-    object_type result = type;
-    result.insert_pointer(false);
-    return result;
-}
-
-object_type Builder::decayed_type(const object_type &array_type) const {
-    object_type result = array_type.pointee_type(tb_);
-    result.insert_pointer(false);
-    return result;
 }
 
 std::vector<Node> Builder::children(Node parent) const {
@@ -259,7 +202,8 @@ std::optional<Node> Builder::find_child(Node parent, int label) const {
 Node Builder::require_child(Node parent, int label) const {
     auto child = find_child(parent, label);
     if (!child.has_value())
-        throw std::runtime_error("hir builder: missing required AST child edge"
+        throw std::runtime_error(
+            "hir builder: missing required AST child edge"
         );
     return *child;
 }
@@ -390,9 +334,7 @@ Function &Builder::current_function() {
     return *current_function_;
 }
 
-ValueId Builder::new_temporary(const object_type &type) {
-    return current_function().new_temporary(type);
-}
+ValueId Builder::new_temporary() { return current_function().new_temporary(); }
 
 void Builder::lower_function(Node function_node) {
     auto body = find_child(function_node, ast::types::Function::BODY);
@@ -580,35 +522,28 @@ void Builder::lower_global_initializer(Node decl, Node init) {
 // ------------------------------------------------------------------
 
 ValueId Builder::read_lvalue(LValue lvalue, const object_type &type) {
-    if (type.is_array(tb_)) return decay_array(lvalue, type);
+    if (type.is_array(tb_)) return decay_array(lvalue);
     if (lvalue.direct) return lvalue.value;
-    ValueId result = new_temporary(type);
+    ValueId result = new_temporary();
     current_function().load(result, lvalue.value);
     return result;
 }
 
-ValueId Builder::write_lvalue(
-    LValue lvalue, ValueId value, bool need_value, const object_type &type
-) {
+ValueId Builder::write_lvalue(LValue lvalue, ValueId value, bool need_value) {
     if (lvalue.direct) {
         current_function().assign(lvalue.value, value);
         return lvalue.value;
     }
     current_function().store(lvalue.value, value);
     if (!need_value) return value;
-    ValueId result = new_temporary(type);
+    ValueId result = new_temporary();
     current_function().load(result, lvalue.value);
     return result;
 }
 
-ValueId Builder::decay_array(LValue lvalue, const object_type &array_type) {
-    object_type result_type = decayed_type(array_type);
-    if (!lvalue.direct) {
-        if (same_type(value_type(lvalue.value), result_type))
-            return lvalue.value;
-        return cast_value(lvalue.value, result_type);
-    }
-    ValueId result = new_temporary(result_type);
+ValueId Builder::decay_array(LValue lvalue) {
+    if (!lvalue.direct) return lvalue.value;
+    ValueId result = new_temporary();
     current_function().ptr_to_elem(result, lvalue.value, index_constant(0));
     return result;
 }
@@ -624,7 +559,7 @@ ValueId Builder::lower_expr(Node expression) {
         const auto &id = expression->data().get<ast::types::ID>();
         ValueId value = lookup(id.name);
         if (type_of(expression).is_array(tb_)) {
-            return decay_array(LValue{true, value}, type_of(expression));
+            return decay_array(LValue{true, value});
         }
         return value;
     }
@@ -692,7 +627,7 @@ ValueId Builder::lower_address(Node expression) {
 
     LValue value = lower_lvalue(operand);
     if (!value.direct) return value.value;
-    ValueId result = new_temporary(type_of(expression));
+    ValueId result = new_temporary();
     current_function().ptr_to(result, value.value);
     return result;
 }
@@ -723,45 +658,16 @@ ValueId Builder::lower_subscript_pointer(Node expression) {
     Node base = require_child(expression, ast::types::Subscript::VALUE);
     Node index = require_child(expression, ast::types::Subscript::IDX);
 
-    const object_type &base_type = type_of(base);
-    object_type result_pointer_type = pointer_to(type_of(expression));
-
-    if (base_type.is_array(tb_)) {
-        LValue base_lvalue = lower_lvalue(base);
-        ValueId index_value = lower_expr(index);
-        object_type element_type = base_type.pointee_type(tb_);
-        if (base_lvalue.direct) {
-            ValueId result = new_temporary(result_pointer_type);
-            current_function().ptr_to_elem(
-                result, base_lvalue.value, index_value
-            );
-            return result;
-        }
-        size_t scale = element_type.size_of(tb_);
-        if (scale == 0) scale = 1;
-        return emit_offset_arithmetic(
-            base_lvalue.value,
-            index_value,
-            type_of(index),
-            scale,
-            false,
-            result_pointer_type
-        );
+    ValueId base_value;
+    if (type_of(base).is_array(tb_)) {
+        base_value = lower_lvalue(base).value;
+    } else {
+        base_value = lower_expr(base);
     }
-
-    ValueId base_value = lower_expr(base);
     ValueId index_value = lower_expr(index);
-    object_type element_type = base_type.pointee_type(tb_);
-    size_t scale = element_type.size_of(tb_);
-    if (scale == 0) scale = 1;
-    return emit_offset_arithmetic(
-        base_value,
-        index_value,
-        type_of(index),
-        scale,
-        false,
-        result_pointer_type
-    );
+    ValueId result = new_temporary();
+    current_function().ptr_to_elem(result, base_value, index_value);
+    return result;
 }
 
 ValueId Builder::lower_get_pointer(Node expression) {
@@ -783,7 +689,7 @@ ValueId Builder::lower_get_pointer(Node expression) {
         );
 
     ValueId base_value = lower_lvalue(base).value;
-    ValueId result = new_temporary(pointer_to(type_of(expression)));
+    ValueId result = new_temporary();
     current_function().ptr_to_fld(result, base_value, (uint32_t)field_index);
     return result;
 }
@@ -792,47 +698,16 @@ ValueId Builder::lower_binary(Node expression) {
     const auto &binary = expression->data().get<ast::types::BinaryOp>();
     Node left = require_child(expression, ast::types::BinaryOp::LEFT);
     Node right = require_child(expression, ast::types::BinaryOp::RIGHT);
-    const object_type &left_type = type_of(left);
-    const object_type &right_type = type_of(right);
-
     ValueId lhs = lower_expr(left);
     ValueId rhs = lower_expr(right);
-
-    if (binary.op == "+" || binary.op == "-") {
-        bool left_pointer =
-            left_type.is_pointer(tb_) || left_type.is_array(tb_);
-        bool right_pointer =
-            right_type.is_pointer(tb_) || right_type.is_array(tb_);
-        if (left_pointer && right_type.is_integer(tb_)) {
-            object_type pointer_type =
-                left_type.is_array(tb_) ? decayed_type(left_type) : left_type;
-            return emit_pointer_arithmetic(
-                lhs,
-                pointer_type,
-                rhs,
-                right_type,
-                binary.op == "-",
-                type_of(expression)
-            );
-        }
-        if (binary.op == "+" && left_type.is_integer(tb_) && right_pointer) {
-            object_type pointer_type = right_type.is_array(tb_)
-                                         ? decayed_type(right_type)
-                                         : right_type;
-            return emit_pointer_arithmetic(
-                rhs, pointer_type, lhs, left_type, false, type_of(expression)
-            );
-        }
-    }
-
-    return emit_binary(binary.op, lhs, rhs, type_of(expression));
+    return emit_binary(binary.op, lhs, rhs);
 }
 
 ValueId Builder::lower_unary(Node expression) {
     const auto &unary = expression->data().get<ast::types::UnaryOp>();
     Node arg = require_child(expression, ast::types::UnaryOp::ARG);
     ValueId value = lower_expr(arg);
-    return emit_unary(unary.op, value, type_of(expression));
+    return emit_unary(unary.op, value);
 }
 
 ValueId Builder::lower_cast(Node expression) {
@@ -842,12 +717,12 @@ ValueId Builder::lower_cast(Node expression) {
 
     if (target.is_array(tb_) && source.is_array(tb_)) {
         LValue lvalue = lower_lvalue(value_node);
-        return decay_array(lvalue, source);
+        return decay_array(lvalue);
     }
 
     ValueId value = lower_expr(value_node);
     if (same_type(source, target)) return value;
-    ValueId result = new_temporary(target);
+    ValueId result = new_temporary();
     current_function().cast(result, value, target);
     return result;
 }
@@ -861,7 +736,7 @@ ValueId Builder::lower_call(Node expression) {
         arguments.push_back(lower_expr(argument));
     }
 
-    ValueId result = new_temporary(type_of(expression));
+    ValueId result = new_temporary();
     current_function().call(result, callee, arguments);
     return result;
 }
@@ -878,7 +753,7 @@ ValueId Builder::lower_macro(Node expression) {
         arguments.push_back(lower_expr(argument));
     }
 
-    ValueId result = new_temporary(type_of(expression));
+    ValueId result = new_temporary();
     if (arguments.empty()) {
         current_function().syscall(result);
     } else {
@@ -896,11 +771,10 @@ ValueId Builder::lower_assignment(Node expression, bool need_value) {
     }
 
     const auto &assign = expression->data().get<ast::types::Assign>();
-    const object_type &left_type = type_of(left);
     if (assign.op.empty()) {
         ValueId rhs = lower_expr(right);
         LValue target = lower_lvalue(left);
-        return write_lvalue(target, rhs, need_value, left_type);
+        return write_lvalue(target, rhs, need_value);
     }
 
     std::string op = assign.op;
@@ -914,27 +788,10 @@ ValueId Builder::lower_assignment(Node expression, bool need_value) {
     }
 
     LValue target = lower_lvalue(left);
-    ValueId current = read_lvalue(target, left_type);
+    ValueId current = read_lvalue(target, type_of(left));
     ValueId rhs = lower_expr(rhs_operand);
-    const object_type &operation_type = type_of(right);
-    ValueId result;
-    if ((op == "+" || op == "-")
-        && (left_type.is_pointer(tb_) || left_type.is_array(tb_))
-        && type_of(rhs_operand).is_integer(tb_)) {
-        object_type pointer_type =
-            left_type.is_array(tb_) ? decayed_type(left_type) : left_type;
-        result = emit_pointer_arithmetic(
-            current,
-            pointer_type,
-            rhs,
-            type_of(rhs_operand),
-            op == "-",
-            operation_type
-        );
-    } else {
-        result = emit_binary(op, current, rhs, operation_type);
-    }
-    return write_lvalue(target, result, need_value, left_type);
+    ValueId result = emit_binary(op, current, rhs);
+    return write_lvalue(target, result, need_value);
 }
 
 // ------------------------------------------------------------------
@@ -949,43 +806,20 @@ void Builder::store_to(Storage target, ValueId value) {
     }
 }
 
-Builder::Storage Builder::field_storage(
-    Storage base, uint32_t field, const object_type &field_type
-) {
-    ValueId pointer = new_temporary(pointer_to(field_type));
+Builder::Storage Builder::field_storage(Storage base, uint32_t field) {
+    ValueId pointer = new_temporary();
     current_function().ptr_to_fld(pointer, base.value, field);
     return Storage{false, pointer};
 }
 
-Builder::Storage Builder::element_storage(
-    Storage base, uint64_t index, const object_type &array_type
-) {
-    object_type element_type = array_type.pointee_type(tb_);
-    object_type pointer_type = pointer_to(element_type);
-    ValueId index_value = index_constant(index);
-    if (base.direct) {
-        ValueId pointer = new_temporary(pointer_type);
-        current_function().ptr_to_elem(pointer, base.value, index_value);
-        return Storage{false, pointer};
-    }
-    size_t scale = element_type.size_of(tb_);
-    if (scale == 0) scale = 1;
-    ValueId pointer = emit_offset_arithmetic(
-        base.value,
-        index_value,
-        value_type(index_value),
-        scale,
-        false,
-        pointer_type
-    );
+Builder::Storage Builder::element_storage(Storage base, uint64_t index) {
+    ValueId pointer = new_temporary();
+    current_function().ptr_to_elem(pointer, base.value, index_constant(index));
     return Storage{false, pointer};
 }
 
 Builder::Storage Builder::array_element_storage(
-    Storage base,
-    const std::vector<uint64_t> &dims,
-    uint64_t offset,
-    const object_type &array_type
+    Storage base, const std::vector<uint64_t> &dims, uint64_t offset
 ) {
     std::vector<uint64_t> indices(dims.size(), 0);
     uint64_t remaining = offset;
@@ -998,31 +832,10 @@ Builder::Storage Builder::array_element_storage(
     }
 
     ValueId current = base.value;
-    object_type current_type = array_type;
-    bool direct = base.direct;
     for (uint64_t index : indices) {
-        object_type element_type = current_type.pointee_type(tb_);
-        object_type pointer_type = pointer_to(element_type);
-        ValueId index_value = index_constant(index);
-        ValueId next;
-        if (direct) {
-            next = new_temporary(pointer_type);
-            current_function().ptr_to_elem(next, current, index_value);
-            direct = false;
-        } else {
-            size_t scale = element_type.size_of(tb_);
-            if (scale == 0) scale = 1;
-            next = emit_offset_arithmetic(
-                current,
-                index_value,
-                value_type(index_value),
-                scale,
-                false,
-                pointer_type
-            );
-        }
+        ValueId next = new_temporary();
+        current_function().ptr_to_elem(next, current, index_constant(index));
         current = next;
-        current_type = element_type;
     }
     return Storage{false, current};
 }
@@ -1063,8 +876,7 @@ void Builder::lower_initializer(
         if (nested) {
             for (size_t i = 0; i < elements.size(); ++i) {
                 Node child = elements[i];
-                Storage element_target =
-                    element_storage(target, (uint64_t)i, type);
+                Storage element_target = element_storage(target, (uint64_t)i);
                 lower_initializer(element_target, type_of(child), child);
             }
             return;
@@ -1079,7 +891,7 @@ void Builder::lower_initializer(
                     "hir builder: too many initializers for array"
                 );
             Storage element_target =
-                array_element_storage(target, dims, consumed, type);
+                array_element_storage(target, dims, consumed);
             ++consumed;
             if (child->data().is<ast::types::Initializer>()) {
                 lower_initializer(element_target, type_of(child), child);
@@ -1097,8 +909,7 @@ void Builder::lower_initializer(
         for (size_t i = 0; i < count; ++i) {
             Node child = elements[i];
             const object_type &field_type = info.fields[i].type;
-            Storage field_target =
-                field_storage(target, (uint32_t)i, field_type);
+            Storage field_target = field_storage(target, (uint32_t)i);
             if (child->data().is<ast::types::Initializer>()) {
                 lower_initializer(field_target, field_type, child);
             } else {
@@ -1118,12 +929,7 @@ void Builder::lower_initializer(
 // Operators
 // ------------------------------------------------------------------
 
-ValueId Builder::emit_binary(
-    std::string_view op,
-    ValueId lhs,
-    ValueId rhs,
-    const object_type &result_type
-) {
+ValueId Builder::emit_binary(std::string_view op, ValueId lhs, ValueId rhs) {
     Instruction::Kind kind;
     if (op == "+") kind = Instruction::Kind::Add;
     else if (op == "-") kind = Instruction::Kind::Sub;
@@ -1148,14 +954,12 @@ ValueId Builder::emit_binary(
             "hir builder: unsupported binary operator '" + std::string(op) + "'"
         );
 
-    ValueId result = new_temporary(result_type);
+    ValueId result = new_temporary();
     current_function().binary(kind, result, lhs, rhs);
     return result;
 }
 
-ValueId Builder::emit_unary(
-    std::string_view op, ValueId operand, const object_type &result_type
-) {
+ValueId Builder::emit_unary(std::string_view op, ValueId operand) {
     Instruction::Kind kind;
     if (op == "-") kind = Instruction::Kind::Neg;
     else if (op == "~") kind = Instruction::Kind::BitNot;
@@ -1165,67 +969,9 @@ ValueId Builder::emit_unary(
             "hir builder: unsupported unary operator '" + std::string(op) + "'"
         );
 
-    ValueId result = new_temporary(result_type);
+    ValueId result = new_temporary();
     current_function().unary(kind, result, operand);
     return result;
-}
-
-ValueId Builder::cast_value(ValueId value, const object_type &target_type) {
-    if (same_type(value_type(value), target_type)) return value;
-    ValueId result = new_temporary(target_type);
-    current_function().cast(result, value, target_type);
-    return result;
-}
-
-ValueId Builder::emit_offset_arithmetic(
-    ValueId base,
-    ValueId index,
-    const object_type &index_type,
-    size_t scale,
-    bool subtract,
-    const object_type &result_pointer_type
-) {
-    const object_type uint64 = builtin_type("uint64_t");
-    ValueId index_u64 = index;
-    if (!same_type(index_type, uint64)) index_u64 = cast_value(index, uint64);
-
-    ValueId offset = index_u64;
-    if (scale != 1) {
-        ValueId scaled = new_temporary(uint64);
-        current_function().binary(
-            Instruction::Kind::Mul, scaled, index_u64, index_constant(scale)
-        );
-        offset = scaled;
-    }
-
-    ValueId base_u64 = cast_value(base, uint64);
-    ValueId sum = new_temporary(uint64);
-    current_function().binary(
-        subtract ? Instruction::Kind::Sub : Instruction::Kind::Add,
-        sum,
-        base_u64,
-        offset
-    );
-
-    ValueId result = new_temporary(result_pointer_type);
-    current_function().cast(result, sum, result_pointer_type);
-    return result;
-}
-
-ValueId Builder::emit_pointer_arithmetic(
-    ValueId pointer,
-    const object_type &pointer_type,
-    ValueId index,
-    const object_type &index_type,
-    bool subtract,
-    const object_type &result_pointer_type
-) {
-    object_type element_type = pointer_type.pointee_type(tb_);
-    size_t scale = element_type.size_of(tb_);
-    if (scale == 0) scale = 1;
-    return emit_offset_arithmetic(
-        pointer, index, index_type, scale, subtract, result_pointer_type
-    );
 }
 
 bool Builder::same_type(const object_type &a, const object_type &b) const {

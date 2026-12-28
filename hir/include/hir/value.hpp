@@ -14,10 +14,9 @@ namespace hir {
  *
  * A value is the main abstraction of HIR and can be thought of as a virtual
  * register of an arbitrary type and size.  A value does not carry an
- * object_type label of its own: instead it is bound to an Object, a Constant,
- * a Function or (for a temporary value) to a temporary Object owned by the
- * TranslationUnit.  The type of a temporary value is therefore the type of
- * its associated temporary object.
+ * object_type label of its own: instead a non-temporary value is bound to an
+ * Object, a Constant or a Function.  Temporaries have no binding and are
+ * produced by HIR operations.
  */
 class Value {
   public:
@@ -30,9 +29,7 @@ class Value {
     bool is_constant() const noexcept { return kind_ == Kind::Constant; }
     bool is_function() const noexcept { return kind_ == Kind::Function; }
     bool is_temporary() const noexcept { return kind_ == Kind::Temporary; }
-    bool is_bound() const noexcept {
-        return !std::holds_alternative<std::monostate>(binding_);
-    }
+    bool is_bound() const noexcept { return kind_ != Kind::Temporary; }
 
     Object *object_pointer();
     const Object *object_pointer() const;
@@ -40,8 +37,6 @@ class Value {
     const Constant *constant_pointer() const;
     Function *function_pointer();
     const Function *function_pointer() const;
-    Object *temporary_object_pointer();
-    const Object *temporary_object_pointer() const;
 
     Object &as_object();
     const Object &as_object() const;
@@ -49,34 +44,21 @@ class Value {
     const Constant &as_constant() const;
     Function &as_function();
     const Function &as_function() const;
-    Object &as_temporary_object();
-    const Object &as_temporary_object() const;
 
   private:
     friend class TranslationUnit;
-
-    struct TemporaryBinding {
-        Object *object = nullptr;
-    };
 
     using Binding = std::variant<
         std::monostate,
         Object *,
         Constant *,
-        Function *,
-        TemporaryBinding>;
+        Function *>;
 
     explicit Value(ValueId id) :
         id_(id), kind_(Kind::Temporary), binding_(std::monostate{}) {}
 
     Value(ValueId id, Object *object) :
         id_(id), kind_(Kind::Object), binding_(object) {}
-
-    Value(ValueId id, Object *object, bool temporary) :
-        id_(id), kind_(temporary ? Kind::Temporary : Kind::Object),
-        binding_(
-            temporary ? Binding{TemporaryBinding{object}} : Binding{object}
-        ) {}
 
     Value(ValueId id, Constant *constant) :
         id_(id), kind_(Kind::Constant), binding_(constant) {}

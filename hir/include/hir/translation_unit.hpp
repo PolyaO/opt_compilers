@@ -18,12 +18,11 @@ namespace hir {
  * HIR translation unit.
  *
  * The translation unit owns all HIR entities (objects, constants, functions)
- * and all values associated with them, as well as temporary objects and
- * temporary values bound to them.  Objects, temporary objects, constants and
- * functions are stored in deques; references and pointers to their elements
- * remain stable while the translation unit grows.  A translation unit is
- * expected to be created through unique_ptr and is therefore neither copyable
- * nor movable.
+ * and all values associated with them, as well as temporary values.  Objects,
+ * constants and functions are stored in deques; references and pointers to
+ * their elements remain stable while the translation unit grows.  A
+ * translation unit is expected to be created through unique_ptr and is
+ * therefore neither copyable nor movable.
  */
 class TranslationUnit {
   public:
@@ -37,7 +36,6 @@ class TranslationUnit {
 
     std::deque<Value> values;
     ObjectList objects;
-    ObjectList temporary_objects;
     ConstantList constants;
     FunctionList functions;
 
@@ -102,22 +100,24 @@ class TranslationUnit {
      * Register a function during translation unit initialization.
      * Function objects cannot be created by the `object` operation.
      */
-    Function *
-    add_function(const semantics::object_type &type, std::string name = {});
-    ValueId
-    create_function(const semantics::object_type &type, std::string name = {});
+    Function *add_function(
+        const semantics::object_type &type, std::string name = {}
+    );
+    ValueId create_function(
+        const semantics::object_type &type, std::string name = {}
+    );
 
-    /** Create a temporary object of the given type and its bound value. */
-    ValueId create_temporary(const semantics::object_type &type);
+    /** Create an unbound temporary value. */
+    ValueId create_temporary();
 
     Value &value(ValueId id);
     const Value &value(ValueId id) const;
 
     /**
      * Print a deterministic human-readable representation of the translation
-     * unit to `out`.  Temporary values are listed together with the type of
-     * their bound temporary objects.  If the unit was created without a type
-     * table, type names fall back to an internal `type#<id>` notation.
+     * unit to `out`.  Temporaries are listed only inside function instruction
+     * dumps.  If the unit was created without a type table, type names fall
+     * back to an internal `type#<id>` notation.
      */
     void dump(std::ostream &out) const;
 

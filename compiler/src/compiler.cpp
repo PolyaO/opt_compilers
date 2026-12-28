@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+
 Compiler::Compiler() = default;
 Compiler::~Compiler() = default;
 
@@ -13,7 +14,6 @@ bool Compiler::parse(std::string_view source, std::string filename) {
     errors_.clear();
     semantics_.reset();
     hir_.reset();
-    lir_.reset();
     parser_ = std::make_unique<parser::Parser>(
         std::string(source), std::move(filename)
     );
@@ -24,10 +24,11 @@ bool Compiler::parse(std::string_view source, std::string filename) {
         errors_.push_back(CompilerError{error.message, error.location});
     }
     if (result && errors_.empty()) {
-        errors_.push_back(CompilerError{"syntax error", ast::source_location{}}
+        errors_.push_back(
+            CompilerError{"syntax error", ast::source_location{}}
         );
     }
-    return !result && errors_.empty(); // return TRUE
+    return !result && errors_.empty(); //return TRUE
 }
 
 bool Compiler::analyze_semantics() {
@@ -39,44 +40,16 @@ bool Compiler::analyze_semantics() {
             errors_.push_back(CompilerError{error.message, error.location});
         }
     }
-    return errors_.empty(); // return TRUE
+    return errors_.empty(); //return TRUE
 }
 
 bool Compiler::build_hir() {
     if (!errors_.empty()) return false;
     if (semantics_ == nullptr) return false;
-    lir_.reset();
     hir_ = hir::build_hir(parser_->ast());
     if (hir_ == nullptr) {
         errors_.push_back(
             CompilerError{"HIR build failed", ast::source_location{}}
-        );
-        return false;
-    }
-    return true;
-}
-
-bool Compiler::build_lir() {
-    if (!errors_.empty()) return false;
-    if (hir_ == nullptr || parser_ == nullptr) {
-        errors_.push_back(
-            CompilerError{"LIR build failed", ast::source_location{}}
-        );
-        return false;
-    }
-    lir_.reset();
-    try {
-        lir_ = lir::build_lir(*hir_, parser_->ast().type_table());
-    } catch (const std::exception &error) {
-        errors_.push_back(CompilerError{
-            std::string("LIR build failed: ") + error.what(),
-            ast::source_location{}
-        });
-        return false;
-    }
-    if (lir_ == nullptr) {
-        errors_.push_back(
-            CompilerError{"LIR build failed", ast::source_location{}}
         );
         return false;
     }
@@ -117,11 +90,6 @@ void Compiler::emit_hir(std::ostream &out) const {
     hir_->dump(out);
 }
 
-void Compiler::emit_lir(std::ostream &out) const {
-    if (lir_ == nullptr) return;
-    lir_->dump(out);
-}
-
 ast::Ast &Compiler::ast() {
     if (!parser_) throw std::logic_error("Compiler::ast: parse not called");
     return parser_->ast();
@@ -133,21 +101,14 @@ const ast::Ast &Compiler::ast() const {
 }
 
 hir::TranslationUnit &Compiler::hir() {
-    if (hir_ == nullptr) throw std::logic_error("Compiler::hir: HIR not built");
+    if (hir_ == nullptr)
+        throw std::logic_error("Compiler::hir: HIR not built");
     return *hir_;
 }
 
 const hir::TranslationUnit &Compiler::hir() const {
-    if (hir_ == nullptr) throw std::logic_error("Compiler::hir: HIR not built");
+    if (hir_ == nullptr)
+        throw std::logic_error("Compiler::hir: HIR not built");
     return *hir_;
 }
 
-lir::TranslationUnit &Compiler::lir() {
-    if (lir_ == nullptr) throw std::logic_error("Compiler::lir: LIR not built");
-    return *lir_;
-}
-
-const lir::TranslationUnit &Compiler::lir() const {
-    if (lir_ == nullptr) throw std::logic_error("Compiler::lir: LIR not built");
-    return *lir_;
-}

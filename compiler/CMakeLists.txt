@@ -11,5 +11,4 @@ target_link_libraries(compiler-core PUBLIC
     compiler-parser
     compiler-semantics
     compiler-hir
-    compiler-lir
 )
