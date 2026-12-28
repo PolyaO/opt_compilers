@@ -1,6 +1,5 @@
 build
 *.json
-*.md
 *.dot
 *.png
 .continue/
