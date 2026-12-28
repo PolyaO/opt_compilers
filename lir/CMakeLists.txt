@@ -1,5 +1,7 @@
 add_library(compiler-lir STATIC
+    src/builder.cpp
     src/constant.cpp
+    src/expander.cpp
     src/function.cpp
     src/instruction.cpp
     src/label.cpp
@@ -13,3 +15,5 @@ add_library(compiler-lir STATIC
 target_include_directories(compiler-lir PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
+
+target_link_libraries(compiler-lir PUBLIC compiler-hir compiler-semantics)

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "lir/builder.hpp"
 #include "lir/constant.hpp"
+#include "lir/expander.hpp"
 #include "lir/function.hpp"
 #include "lir/ids.hpp"
 #include "lir/instruction.hpp"
