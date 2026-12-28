@@ -35,3 +35,12 @@ if(ALL_TEST_OBJECT_LIBS)
     target_link_libraries(all_tests PRIVATE
         ${ALL_TEST_OBJECT_LIBS} Catch2::Catch2WithMain)
 endif()
+
+if(VM_BUILD_LANG_PROGRAMS)
+    file(GLOB LANG_PROGRAM_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/language/pass/compile/*.lang")
+    foreach(LANG_SOURCE ${LANG_PROGRAM_SOURCES})
+        get_filename_component(LANG_NAME "${LANG_SOURCE}" NAME_WE)
+        vm_add_lang_program(vm_lang_${LANG_NAME} "${LANG_SOURCE}")
+    endforeach()
+endif()

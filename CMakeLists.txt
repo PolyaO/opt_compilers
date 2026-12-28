@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(opt_compilers VERSION 0.0.1 LANGUAGES CXX)
+project(opt_compilers VERSION 0.0.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
@@ -61,6 +61,11 @@ target_link_libraries(compiler PRIVATE compiler-core)
 option(TESTING "Build tests" ON)
 if(TESTING)
     enable_testing()
+endif()
+
+add_subdirectory(vm)
+
+if(TESTING)
     find_package(Catch2 REQUIRED)
     add_subdirectory(tests)
 endif()
