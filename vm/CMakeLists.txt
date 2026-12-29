@@ -19,6 +19,10 @@ set(VM_HEADER "${VM_INCLUDE_DIR}/vm.h"
     CACHE INTERNAL "Path to vm.h")
 set(VM_RUNTIME_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/vm_runtime.c"
     CACHE INTERNAL "Path to the VM runtime source")
+set(VM_COMPILE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/compile_vm_objects.cmake"
+    CACHE INTERNAL "CMake script compiling VM objects with matching NREGS")
+set(VM_CHECK_EXIT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_exit_code.cmake"
+    CACHE INTERNAL "CMake script checking an executable exit code")
 
 # ---------------------------------------------------------------------------
 # chibicc: pinned, fetched and built inside the build tree.
@@ -99,25 +103,27 @@ function(vm_add_c_executable target source)
 
     set(program_object "${out_dir}/${target}.o")
     set(runtime_object "${out_dir}/${target}_runtime.o")
-    set(compile_flags "-I${VM_INCLUDE_DIR}" "-DNREGS=${ARG_NREGS}")
+    set(extra_flags_joined "")
+    if(ARG_COMPILE_OPTIONS)
+        list(JOIN ARG_COMPILE_OPTIONS "|" extra_flags_joined)
+    endif()
 
     add_custom_command(
-        OUTPUT "${program_object}"
-        COMMAND "${CHIBICC_EXECUTABLE}" -c -o "${program_object}"
-                ${compile_flags} ${ARG_COMPILE_OPTIONS} "${source}"
-        DEPENDS "${source}" "${VM_HEADER}" chibicc ${ARG_DEPENDS}
+        OUTPUT "${program_object}" "${runtime_object}"
+        COMMAND "${CMAKE_COMMAND}"
+                "-DCHIBICC=${CHIBICC_EXECUTABLE}"
+                "-DINCLUDE_DIR=${VM_INCLUDE_DIR}"
+                "-DSOURCE=${source}"
+                "-DRUNTIME_SOURCE=${VM_RUNTIME_SOURCE}"
+                "-DPROGRAM_OBJECT=${program_object}"
+                "-DRUNTIME_OBJECT=${runtime_object}"
+                "-DDEFAULT_NREGS=${ARG_NREGS}"
+                "-DEXTRA_FLAGS_JOINED=${extra_flags_joined}"
+                -P "${VM_COMPILE_SCRIPT}"
+        DEPENDS "${source}" "${VM_RUNTIME_SOURCE}" "${VM_HEADER}"
+                chibicc ${ARG_DEPENDS}
         WORKING_DIRECTORY "${out_dir}"
-        COMMENT "Compiling ${source} with chibicc (NREGS=${ARG_NREGS})"
-        VERBATIM
-    )
-
-    add_custom_command(
-        OUTPUT "${runtime_object}"
-        COMMAND "${CHIBICC_EXECUTABLE}" -c -o "${runtime_object}"
-                ${compile_flags} "${VM_RUNTIME_SOURCE}"
-        DEPENDS "${VM_RUNTIME_SOURCE}" "${VM_HEADER}" chibicc
-        WORKING_DIRECTORY "${out_dir}"
-        COMMENT "Compiling VM runtime (NREGS=${ARG_NREGS})"
+        COMMENT "Compiling ${source} and VM runtime with chibicc"
         VERBATIM
     )
 
@@ -219,7 +225,7 @@ endfunction()
 # VM_BUILD_LANG_PROGRAMS=ON builds every compile-pass .lang test program with
 # the rule above.
 option(VM_BUILD_LANG_PROGRAMS
-    "Build .lang programs through compiler -o and the VM" OFF)
+    "Build .lang programs through compiler -o and the VM" ON)
 
 # Convenience aliases.
 function(vm_add_program target source)

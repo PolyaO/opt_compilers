@@ -10,6 +10,7 @@ add_library(compiler-lir STATIC
     src/symbol.cpp
     src/symbol_table.cpp
     src/translation_unit.cpp
+    src/vm_codegen.cpp
 )
 
 target_include_directories(compiler-lir PUBLIC

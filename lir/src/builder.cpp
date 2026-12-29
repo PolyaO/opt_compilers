@@ -1166,10 +1166,26 @@ class LirBuilder {
         bool has_result = ins.has_result();
         ValueId result_id = has_result ? ins.result_id() : hir::invalid_id;
 
-        if (returns_aggregate) {
-            int64_t slot = slot_for_aggregate_temp(result_id);
-            emit(Opcode::Lea, {a0(), fp(), Operand(slot)});
+        int64_t aggregate_result_slot = 0;
+        if (returns_aggregate)
+            aggregate_result_slot = slot_for_aggregate_temp(result_id);
+
+        const hir::Value &callee_value = hir_.value(callee_id);
+        std::optional<Register> indirect_target;
+        if (!callee_value.is_function()) {
+            indirect_target = callee_type.is_function(tb_)
+                                ? materialize_value(callee_id)
+                                : materialize_pointer_value(callee_id);
         }
+
+        struct PendingScalar {
+            bool in_register = false;
+            int register_index = 0;
+            size_t stack_offset = 0;
+            Register value;
+        };
+        std::vector<PendingScalar> pending_scalars;
+        pending_scalars.reserve(args.size());
 
         int next_register = returns_aggregate ? 1 : 0;
         size_t stack_cursor = 0;
@@ -1192,23 +1208,50 @@ class LirBuilder {
                 semantics::object_type argument_type = value_type(argument_id);
                 Register value = materialize_value(argument_id);
                 value = coerce_operand(value, argument_type, parameter_type);
+
+                PendingScalar pending;
+                pending.value = value;
                 if (next_register < 4) {
-                    emit(
-                        Opcode::Mv,
-                        {physical(argument_register(next_register)), value}
-                    );
+                    pending.in_register = true;
+                    pending.register_index = next_register;
                     ++next_register;
                 } else {
-                    size_t offset = stack_cursor;
+                    pending.stack_offset = stack_cursor;
                     stack_cursor += 8;
-                    emit(Opcode::Sd, {value, mem(sp(), (int64_t)offset)});
                 }
+                pending_scalars.push_back(pending);
             }
         }
 
         max_outgoing_ = std::max(max_outgoing_, stack_cursor);
 
-        const hir::Value &callee_value = hir_.value(callee_id);
+        // Aggregate copies may expand to calls to builtin helpers, which are
+        // allowed to clobber caller-saved physical argument registers.  Do
+        // all memory copies and stack stores first, and put the final ABI
+        // values into physical registers only immediately before the call.
+        for (const PendingScalar &pending : pending_scalars) {
+            if (!pending.in_register) {
+                emit(
+                    Opcode::Sd,
+                    {pending.value, mem(sp(), (int64_t)pending.stack_offset)}
+                );
+            }
+        }
+
+        if (returns_aggregate) {
+            emit(Opcode::Lea, {a0(), fp(), Operand(aggregate_result_slot)});
+        }
+
+        for (const PendingScalar &pending : pending_scalars) {
+            if (pending.in_register) {
+                emit(
+                    Opcode::Mv,
+                    {physical(argument_register(pending.register_index)),
+                     pending.value}
+                );
+            }
+        }
+
         if (callee_value.is_function()) {
             emit(
                 Opcode::Call,
@@ -1217,10 +1260,7 @@ class LirBuilder {
                 )}
             );
         } else {
-            Register target = callee_type.is_function(tb_)
-                                ? materialize_value(callee_id)
-                                : materialize_pointer_value(callee_id);
-            emit(Opcode::Callr, {target});
+            emit(Opcode::Callr, {*indirect_target});
         }
 
         if (!has_result || return_type.is_void(tb_)) return Register();

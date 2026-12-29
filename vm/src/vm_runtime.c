@@ -4,11 +4,13 @@
 #include <stdlib.h>
 
 /*
- * The VM register file.  The array is defined here and declared in vm.h so
- * that generated translation units and the runtime always use the same
- * NREGS value.
+ * The VM register file.  It is allocated dynamically by vm_init() using
+ * malloc so that large test-mode NREGS values do not require a huge static
+ * object.  The pointer is declared in vm.h and freed by vm_cleanup().
  */
-uint64_t r[NREGS];
+uint64_t *r = 0;
+
+static int vm_cleanup_registered = 0;
 
 /*
  * The VM stack is independent of the native C stack.  A little extra storage
@@ -17,11 +19,27 @@ uint64_t r[NREGS];
  */
 static unsigned char vm_stack_storage[VM_STACK_SIZE + 64];
 
+void vm_cleanup(void) {
+    if (r != 0) {
+        free(r);
+        r = 0;
+    }
+}
+
 void vm_init(int argc, char **argv) {
     int i;
     uint64_t base;
     uint64_t lower;
     uint64_t top;
+
+    vm_cleanup();
+    r = (uint64_t *)malloc(sizeof(uint64_t) * (size_t)NREGS);
+    if (r == 0) vm_trap("out of memory");
+
+    if (vm_cleanup_registered == 0) {
+        atexit(vm_cleanup);
+        vm_cleanup_registered = 1;
+    }
 
     for (i = 0; i < NREGS; ++i) r[i] = 0;
 

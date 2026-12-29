@@ -268,12 +268,55 @@ class FunctionExpander {
         emit(Opcode::Addi, {destination, source, Operand(0)});
     }
 
+    std::vector<Register> save_caller_saved_registers() {
+        static constexpr Register::Physical regs[] = {
+            Register::Physical::Ra,
+            Register::Physical::A0,
+            Register::Physical::A1,
+            Register::Physical::A2,
+            Register::Physical::A3,
+            Register::Physical::T0,
+            Register::Physical::T1,
+            Register::Physical::T2,
+            Register::Physical::T3,
+        };
+        std::vector<Register> saved;
+        saved.reserve(sizeof(regs) / sizeof(regs[0]));
+        for (Register::Physical reg : regs) {
+            Register copy = new_virtual();
+            emit_register_copy(copy, physical(reg));
+            saved.push_back(copy);
+        }
+        return saved;
+    }
+
+    void restore_caller_saved_registers(const std::vector<Register> &saved) {
+        static constexpr Register::Physical regs[] = {
+            Register::Physical::Ra,
+            Register::Physical::A0,
+            Register::Physical::A1,
+            Register::Physical::A2,
+            Register::Physical::A3,
+            Register::Physical::T0,
+            Register::Physical::T1,
+            Register::Physical::T2,
+            Register::Physical::T3,
+        };
+        for (size_t i = 0; i < saved.size(); ++i)
+            emit_register_copy(physical(regs[i]), saved[i]);
+    }
+
     void emit_call_builtin(const char *name) {
         emit(Opcode::Jal, {ra_reg(), Symbol(name, Symbol::Kind::Function)});
     }
 
     void call_memcpy_builtin(Register dst, Register src, size_t size) {
         needs_memcpy_ = true;
+
+        // The builtin helper is reached through a call, so it may clobber
+        // every caller-saved physical register.  A memory-copy
+        // pseudo-instruction must leave registers untouched.
+        std::vector<Register> caller_saved = save_caller_saved_registers();
 
         // Preserve both source registers before writing ABI argument
         // registers, since operands may themselves be physical registers.
@@ -286,15 +329,21 @@ class FunctionExpander {
         emit_register_copy(a1_reg(), saved_src);
         emit_li_base(a2_reg(), (uint64_t)size);
         emit_call_builtin("__builtin_memcpy");
+        restore_caller_saved_registers(caller_saved);
     }
 
     void call_memset_builtin(Register dst, size_t size) {
         needs_memset_ = true;
 
-        emit_register_copy(a0_reg(), dst);
+        std::vector<Register> caller_saved = save_caller_saved_registers();
+
+        Register saved_dst = new_virtual();
+        emit_register_copy(saved_dst, dst);
+        emit_register_copy(a0_reg(), saved_dst);
         emit(Opcode::Addi, {a1_reg(), zero_reg(), Operand(0)});
         emit_li_base(a2_reg(), (uint64_t)size);
         emit_call_builtin("__builtin_memset");
+        restore_caller_saved_registers(caller_saved);
     }
 
     void expand_memcopy(const Instruction &ins) {
@@ -424,6 +473,17 @@ class FunctionExpander {
         for (size_t i = 1; i < ins.operand_count(); ++i)
             arguments.push_back(ins.operand(i).as_register());
 
+        // Preserve the original argument registers: the pseudo-instruction
+        // must only produce its result register, while ecall itself only
+        // modifies a0.
+        std::vector<Register> original;
+        original.reserve(4);
+        for (size_t i = 0; i < 4; ++i) {
+            Register copy = new_virtual();
+            emit_register_copy(copy, argument_reg(i));
+            original.push_back(copy);
+        }
+
         // Stack arguments are written first so that writing the register
         // arguments cannot clobber a register still needed by a stack store.
         for (size_t i = 4; i < arguments.size(); ++i) {
@@ -446,6 +506,13 @@ class FunctionExpander {
 
         emit(Opcode::Ecall);
         emit_register_copy(result, a0_reg());
+
+        for (size_t i = 0; i < 4; ++i) {
+            if (result.valid() && result.is_physical()
+                && result.id() == argument_reg(i).id())
+                continue;
+            emit_register_copy(argument_reg(i), original[i]);
+        }
     }
 
     // ------------------------------------------------------------------

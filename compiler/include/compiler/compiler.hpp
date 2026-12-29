@@ -45,6 +45,8 @@ class Compiler {
 
     void emit_hir(std::ostream &out) const;
     void emit_lir(std::ostream &out) const;
+    void emit_vm_c(std::ostream &out) const;
+    std::string emit_vm_c() const;
 
     ast::Ast &ast();
     const ast::Ast &ast() const;
